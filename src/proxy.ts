@@ -5,6 +5,7 @@ const PUBLIC_USER_ROUTES = new Set([
   "/user/signIn",
   "/user/signUp",
   "/user/reset-password",
+  "/user/wishlist",
 ]);
 
 export function proxy(request: NextRequest) {

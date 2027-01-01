@@ -1,72 +1,108 @@
+"use client";
+
 import Link from "next/link";
+import { useLocaleContext } from "../LocaleContextProvider";
 
 export default function Footer() {
+  const { t } = useLocaleContext();
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-gray-50 border-t border-gray-300 py-12 px-6 md:px-16">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 text-gray-600">
+    <footer className="bg-white dark:bg-zinc-950 border-t border-gray-200 dark:border-zinc-800 py-12 px-6 md:px-16 transition-colors">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 text-gray-600 dark:text-zinc-400">
         <div>
-          <h2 className="font-semibold text-lg mb-4 text-black">Shop</h2>
+          <p className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-zinc-50 mb-3">
+            E-Commerce
+          </p>
+          <p className="text-sm leading-relaxed">{t("footer.tagline")}</p>
+        </div>
+        <div>
+          <h2 className="font-semibold text-base mb-4 text-gray-900 dark:text-zinc-100">
+            {t("footer.shop")}
+          </h2>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/products" className="hover:text-black transition">
-                All Products
+              <Link
+                href="/products"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              >
+                {t("footer.allProducts")}
               </Link>
             </li>
             <li>
               <Link
                 href="/categories/laptops"
-                className="hover:text-black transition"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
               >
-                Laptops
+                {t("footer.laptops")}
               </Link>
             </li>
             <li>
               <Link
                 href="/categories/smartphones"
-                className="hover:text-black transition"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
               >
-                Smartphones
+                {t("footer.smartphones")}
               </Link>
             </li>
           </ul>
         </div>
         <div>
-          <h2 className="font-semibold text-lg mb-4 text-black">Account</h2>
+          <h2 className="font-semibold text-base mb-4 text-gray-900 dark:text-zinc-100">
+            {t("footer.account")}
+          </h2>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/cart" className="hover:text-black transition">
-                Shopping Cart
+              <Link
+                href="/cart"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              >
+                {t("footer.shoppingCart")}
               </Link>
             </li>
             <li>
-              <Link href="/user/orders" className="hover:text-black transition">
-                My Orders
+              <Link
+                href="/user/wishlist"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              >
+                {t("footer.wishlist")}
               </Link>
             </li>
             <li>
-              <Link href="/user/signIn" className="hover:text-black transition">
-                Sign In
+              <Link
+                href="/user/orders"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              >
+                {t("footer.myOrders")}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/user/signIn"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              >
+                {t("footer.signIn")}
               </Link>
             </li>
           </ul>
         </div>
         <div>
-          <h2 className="font-semibold text-lg mb-4 text-black">Support</h2>
+          <h2 className="font-semibold text-base mb-4 text-gray-900 dark:text-zinc-100">
+            {t("footer.support")}
+          </h2>
           <ul className="space-y-2 text-sm">
             <li>
               <Link
                 href="/user/reset-password"
-                className="hover:text-black transition"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
               >
-                Reset Password
+                {t("footer.resetPassword")}
               </Link>
             </li>
             <li>
               <a
                 href="mailto:orders@ecommerce.com"
-                className="hover:text-black transition"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition"
               >
                 orders@ecommerce.com
               </a>
@@ -75,8 +111,8 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="mt-12 border-t border-gray-300 pt-8 max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex gap-6">
+      <div className="mt-10 border-t border-gray-200 dark:border-zinc-800 pt-8 max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex gap-5">
           <SocialIcon
             href="https://facebook.com"
             label="Facebook"
@@ -98,8 +134,8 @@ export default function Footer() {
             svgPath="M549.7 124.1c-6.3-23.7-24.8-42.3-48.3-48.6C458.8 64 288 64 288 64S117.2 64 74.6 75.5c-23.5 6.3-42 24.9-48.3 48.6-11.4 42.9-11.4 132.3-11.4 132.3s0 89.4 11.4 132.3c6.3 23.7 24.8 41.5 48.3 47.8C117.2 448 288 448 288 448s170.8 0 213.4-11.5c23.5-6.3 42-24.2 48.3-47.8 11.4-42.9 11.4-132.3 11.4-132.3s0-89.4-11.4-132.3zm-317.5 213.5V175.2l142.7 81.2-142.7 81.2z"
           />
         </div>
-        <div className="text-center text-sm text-gray-500 mt-6 md:mt-0">
-          © {year} E-Commerce Store. All rights reserved.
+        <div className="text-center text-sm text-gray-500 dark:text-zinc-500 mt-4 md:mt-0">
+          © {year} E-Commerce Store. {t("footer.rights")}
         </div>
       </div>
     </footer>
@@ -121,13 +157,13 @@ function SocialIcon({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
-      className="w-8 h-8 text-gray-700 hover:text-blue-600 transition-colors duration-200"
+      className="w-7 h-7 text-gray-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 576 512"
         fill="currentColor"
-        className="w-8 h-8"
+        className="w-7 h-7"
         aria-hidden="true"
         preserveAspectRatio="xMidYMid meet"
       >
