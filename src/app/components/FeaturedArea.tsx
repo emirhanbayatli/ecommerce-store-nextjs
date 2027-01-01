@@ -39,20 +39,22 @@ export default function FeaturedArea({ products }: FeaturedAreaProps) {
           }
 
           return (
-            <Link
+            <ProductCard
               key={product.id}
-              className="contents"
-              href={`/products/${product.id}`}
-            >
-              <ProductCard
-                imageUrl={product.images[0] ?? "/error-image.png"}
-                altText={product.title}
-                title={product.title}
-                description={product.description}
-                price={product.price.toString()}
-                discount={product.discountPercentage}
-              />
-            </Link>
+              id={product.id}
+              imageUrl={product.images[0] ?? "/error-image.png"}
+              altText={product.title}
+              title={product.title}
+              description={product.description}
+              price={product.price.toString()}
+              discount={product.discountPercentage}
+              stock={product.stock}
+              rating={product.rating}
+              category={product.category}
+              stripePriceId={product.stripePriceId}
+              availabilityStatus={product.availabilityStatus}
+              minimumOrderQuantity={product.minimumOrderQuantity}
+            />
           );
         })}
 
@@ -80,20 +82,22 @@ export default function FeaturedArea({ products }: FeaturedAreaProps) {
           }
 
           return (
-            <Link
+            <ProductCard
               key={product.id}
-              className="contents"
-              href={`/products/${product.id}`}
-            >
-              <ProductCard
-                imageUrl={product.images[0] ?? "/error-image.png"}
-                altText={product.title}
-                title={product.title}
-                description={product.description}
-                price={product.price.toString()}
-                discount={product.discountPercentage}
-              />
-            </Link>
+              id={product.id}
+              imageUrl={product.images[0] ?? "/error-image.png"}
+              altText={product.title}
+              title={product.title}
+              description={product.description}
+              price={product.price.toString()}
+              discount={product.discountPercentage}
+              stock={product.stock}
+              rating={product.rating}
+              category={product.category}
+              stripePriceId={product.stripePriceId}
+              availabilityStatus={product.availabilityStatus}
+              minimumOrderQuantity={product.minimumOrderQuantity}
+            />
           );
         })}
       </div>

@@ -1,7 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCachedProducts } from "@/lib/server/productsData";
-import ProductCard from "@/app/components/ProductCard";
+import { getServerLocale } from "@/i18n/server";
+import { translate } from "@/i18n";
+import { ProductCatalog } from "@/app/components/ProductCatalog";
+import { LoadingSpinner } from "@/app/components/LoadingSpinner";
 import { Product, allCategories } from "@/types/types";
 import { matchesCategorySlug, toCategorySlug } from "@/utils/uiUtils";
 
@@ -42,7 +46,11 @@ export default async function Categories({
 }) {
   const { category } = await params;
   const label = getCategoryLabel(category);
-  const products = await getCachedProducts();
+  const [products, locale] = await Promise.all([
+    getCachedProducts(),
+    getServerLocale(),
+  ]);
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
 
   const matchingProducts = products.filter((product: Product) =>
     matchesCategorySlug(category, product.category),
@@ -51,15 +59,15 @@ export default async function Categories({
   if (matchingProducts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
-        <h1 className="text-2xl font-bold text-gray-800 mb-2">
+        <h1 className="text-2xl font-bold text-gray-800 dark:text-zinc-100 mb-2">
           No products found in {label}
         </h1>
-        <p className="text-gray-500 mb-6">
+        <p className="text-gray-500 dark:text-zinc-400 mb-6">
           Check back soon or browse our full catalog.
         </p>
         <Link
           href="/products"
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+          className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl transition-colors"
         >
           Browse All Products
         </Link>
@@ -68,24 +76,50 @@ export default async function Categories({
   }
 
   return (
-    <div className="p-4 sm:p-6 min-h-screen">
-      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-6">
-        {label}
-      </h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
-        {matchingProducts.map((product: Product) => (
-          <Link key={product.id} href={`/products/${product.id}`}>
-            <ProductCard
-              title={product.title}
-              imageUrl={product.images[0] ?? "/error-image.png"}
-              altText={product.title}
-              price={`${product.price}`}
-              discount={product.discountPercentage}
-              description={product.description}
-            />
-          </Link>
-        ))}
-      </div>
+    <div>
+      <nav
+        aria-label="Breadcrumb"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 text-sm text-gray-500 dark:text-zinc-400"
+      >
+        <ol className="flex items-center gap-2">
+          <li>
+            <Link
+              href="/"
+              className="hover:text-indigo-600 dark:hover:text-indigo-400"
+            >
+              {t("common.home")}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link
+              href="/products"
+              className="hover:text-indigo-600 dark:hover:text-indigo-400"
+            >
+              {t("nav.products")}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li className="font-medium text-gray-900 dark:text-zinc-100">
+            {label}
+          </li>
+        </ol>
+      </nav>
+
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center min-h-[60vh]">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        <ProductCatalog
+          products={matchingProducts}
+          title={label}
+          subtitle={`Browse all ${label.toLowerCase()} products`}
+          hideCategoryFilter
+        />
+      </Suspense>
     </div>
   );
 }
