@@ -134,7 +134,7 @@ export default function Cart() {
                   >
                     <div className="flex-shrink-0">
                       <Image
-                        src={product.images[0]}
+                        src={product.images[0] ?? "/error-image.png"}
                         alt={product.title}
                         width={100}
                         height={100}
@@ -157,6 +157,7 @@ export default function Cart() {
                     <div className="flex items-center gap-4 my-2 sm:my-0">
                       <div className="flex items-center border rounded-lg overflow-hidden">
                         <button
+                          type="button"
                           onClick={() => removeProductToCart(product.id)}
                           className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition-colors"
                         >
@@ -166,7 +167,10 @@ export default function Cart() {
                           {product.quantity}
                         </span>
                         <button
-                          onClick={() => increaseProductQuantity(product.id)}
+                          type="button"
+                          onClick={() =>
+                            increaseProductQuantity(product.id, product.stock)
+                          }
                           className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition-colors"
                         >
                           +
@@ -218,7 +222,7 @@ export default function Cart() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={clearCart}>
+                      <AlertDialogAction onClick={() => clearCart()}>
                         Yes, Clear Cart
                       </AlertDialogAction>
                     </AlertDialogFooter>

@@ -1,7 +1,10 @@
 "use server";
 
+import { AvailabilityStatus } from "@/types/types";
+import { db } from "@/utils/firebase";
 import { stripe } from "@/utils/stripe";
 import { getSessionUser } from "@/utils/serverAuth";
+import { doc, getDoc } from "firebase/firestore";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -53,16 +56,56 @@ export async function checkout(formData: FormData) {
 
   let redirectUrl: string | null = null;
   try {
-    const line_items = products.map((p) => {
-      if (!p.stripePriceId) {
-        throw new Error(`Product ${p.id} is missing a Stripe Price ID`);
+    const line_items: { price: string; quantity: number }[] = [];
+
+    for (const item of products) {
+      const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+      const snap = await getDoc(doc(db, "products", item.id));
+
+      if (!snap.exists()) {
+        throw new Error(`Product ${item.id} is no longer available.`);
       }
-      const qty = Math.max(1, Math.floor(Number(p.quantity) || 1));
-      return {
-        price: p.stripePriceId,
+
+      const liveProduct = snap.data();
+      const availableStock = Number(liveProduct.stock ?? 0);
+      const minOrderQty = Math.max(
+        1,
+        Number(liveProduct.minimumOrderQuantity ?? 1),
+      );
+
+      if (
+        availableStock <= 0 ||
+        liveProduct.availabilityStatus === AvailabilityStatus.OUT_OF_STOCK
+      ) {
+        throw new Error(`${liveProduct.title ?? "Product"} is out of stock.`);
+      }
+
+      if (qty > availableStock) {
+        throw new Error(
+          `Only ${availableStock} units of ${liveProduct.title ?? "product"} are available.`,
+        );
+      }
+
+      if (qty < minOrderQty) {
+        throw new Error(
+          `Minimum order quantity for ${liveProduct.title ?? "product"} is ${minOrderQty}.`,
+        );
+      }
+
+      const activeStripePriceId: string | undefined =
+        liveProduct.stripePriceId || item.stripePriceId;
+
+      if (!activeStripePriceId) {
+        throw new Error(
+          `Product ${liveProduct.title ?? item.id} is not configured for Stripe checkout.`,
+        );
+      }
+
+      line_items.push({
+        price: activeStripePriceId,
         quantity: qty,
-      };
-    });
+      });
+    }
 
     const session = await stripe.checkout.sessions.create({
       line_items,

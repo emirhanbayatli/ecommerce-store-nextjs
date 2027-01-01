@@ -60,12 +60,19 @@ export default async function ProductDetails({
         <ItemDesc
           stripePriceId={product?.stripePriceId}
           id={productId}
-          imgSrc={product.images}
+          imgSrc={
+            Array.isArray(product.images) && product.images.length > 0
+              ? product.images
+              : ["/error-image.png"]
+          }
           imgAlt={product.title}
           title={product.title}
           price={product.price}
           discount={product.discountPercentage}
           description={product.description}
+          stock={typeof product.stock === "number" ? product.stock : undefined}
+          availabilityStatus={product.availabilityStatus}
+          minimumOrderQuantity={product.minimumOrderQuantity}
           rating={`${
             product.rating !== undefined
               ? showStar(Number(product.rating))
@@ -170,19 +177,25 @@ export default async function ProductDetails({
                   <span className="font-medium text-gray-500 flex items-center gap-2">
                     <ArrowsPointingOutIcon className="h-4 w-4" /> Height
                   </span>
-                  <span className="text-gray-800">{dimensions.height} cm</span>
+                  <span className="text-gray-800">
+                    {dimensions?.height ?? "N/A"} cm
+                  </span>
                 </div>
                 <div className="flex justify-between py-2">
                   <span className="font-medium text-gray-500 flex items-center gap-2">
                     <ArrowsPointingOutIcon className="h-4 w-4" /> Width
                   </span>
-                  <span className="text-gray-800">{dimensions.width} cm</span>
+                  <span className="text-gray-800">
+                    {dimensions?.width ?? "N/A"} cm
+                  </span>
                 </div>
                 <div className="flex justify-between py-2">
                   <span className="font-medium text-gray-500 flex items-center gap-2">
                     <ArrowsPointingOutIcon className="h-4 w-4" /> Depth
                   </span>
-                  <span className="text-gray-800">{dimensions.depth} cm</span>
+                  <span className="text-gray-800">
+                    {dimensions?.depth ?? "N/A"} cm
+                  </span>
                 </div>
               </div>
             </div>

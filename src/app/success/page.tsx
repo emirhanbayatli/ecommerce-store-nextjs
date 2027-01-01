@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CURRENCY } from "@/utils/uiUtils";
 import { LoadingSpinner } from "../components/LoadingSpinner";
 import { getSessionUser } from "@/utils/serverAuth";
+import { ClearCartOnSuccess } from "../components/ClearCartOnSuccess";
 
 interface SuccessProps {
   searchParams: Promise<{
@@ -49,6 +50,7 @@ export default async function Success({ searchParams }: SuccessProps) {
   if (status === "complete") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
+        <ClearCartOnSuccess />
         <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white p-6 text-center shadow-lg sm:p-8 lg:p-10">
           <svg
             className="mx-auto h-24 w-24 text-green-500"

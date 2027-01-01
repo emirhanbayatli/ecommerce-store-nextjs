@@ -2,11 +2,10 @@
 import { useAuthContext } from "../AuthContextProvider";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/utils/firebase";
+import { db, UserRoles } from "@/utils/firebase";
 import { LoadingSpinner } from "../components/LoadingSpinner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
 import { Boxes, ClipboardList, Users } from "lucide-react";
 import { toast } from "sonner";
 import SignIn from "../user/signIn/page";
@@ -23,42 +22,51 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const { user, loading } = useAuthContext();
-  const [role, setRole] = useState<string | null>(null);
-  const [roleLoading, setRoleLoading] = useState(false);
+  const [resolvedRole, setResolvedRole] = useState<{
+    uid: string;
+    role: string | null;
+  } | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!user?.id) {
-      setRole(null);
-      setRoleLoading(false);
-      return;
-    }
+    const uid = user?.id;
+    if (!uid) return;
+
+    let cancelled = false;
     const fetchUserRole = async () => {
-      setRoleLoading(true);
       try {
-        const docRef = doc(db, "users", user.id as string);
+        const docRef = doc(db, "users", uid);
         const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          setRole(docSnap.data()?.role ?? null);
-        } else {
-          setRole(null);
+        if (!cancelled) {
+          setResolvedRole({
+            uid,
+            role: docSnap.exists()
+              ? ((docSnap.data()?.role as string) ?? null)
+              : null,
+          });
         }
       } catch (err) {
         console.error("Error fetching user role:", err);
-        toast.error("Error fetching user role");
-        setRole(null);
-      } finally {
-        setRoleLoading(false);
+        if (!cancelled) {
+          toast.error("Error fetching user role");
+          setResolvedRole({ uid, role: null });
+        }
       }
     };
     fetchUserRole();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
-  if (loading || roleLoading || (user && role === null)) {
+  const roleLoading = Boolean(user?.id && resolvedRole?.uid !== user.id);
+
+  if (loading || roleLoading) {
     return (
-      <main className="flex items-center justify-center w-full h-screen">
+      <div className="flex items-center justify-center w-full h-screen">
         <LoadingSpinner />
-      </main>
+      </div>
     );
   }
 
@@ -66,9 +74,10 @@ export default function AdminLayout({
     return <SignIn />;
   }
 
-  if (role !== "admin") {
+  const role = resolvedRole?.uid === user.id ? resolvedRole.role : null;
+  if (role !== UserRoles.ADMIN && role !== UserRoles.SUPER_ADMIN) {
     return (
-      <main className="flex items-center justify-center w-full h-screen bg-gray-50">
+      <div className="flex items-center justify-center w-full h-screen bg-gray-50">
         <div className="text-center p-6 bg-white shadow-md rounded-lg">
           <p className="text-lg font-semibold text-red-600 mb-4">
             Only admins can access this panel!
@@ -80,7 +89,7 @@ export default function AdminLayout({
             Go Home Page
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -115,8 +124,8 @@ export default function AdminLayout({
         </nav>
       </div>
 
-      <main className="flex-1">
-        <header className="sticky top-0 z-10  bg-white p-2 md:hidden">
+      <div className="flex-1">
+        <header className="sticky top-0 z-10 bg-white p-2 md:hidden">
           <div className="flex items-center justify-between px-2">
             <span className="font-bold text-gray-800">Admin Panel</span>
           </div>
@@ -145,7 +154,7 @@ export default function AdminLayout({
         </header>
 
         <div className="p-6">{children}</div>
-      </main>
+      </div>
     </div>
   );
 }

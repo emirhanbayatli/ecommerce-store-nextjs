@@ -14,22 +14,40 @@ export async function deleteProductAction(id: string) {
       message: "Unauthorized: Admin privileges required.",
     };
   }
-  const productRef = doc(db, "products", id);
-  const docSnap = await getDoc(productRef);
-  const product = docSnap.data();
-  const imageUrls = product?.images;
-  const thumbnailUrl = product?.thumbnail[0];
-
-  if (product?.stripeProductId) {
-    await deleteProductStripe(product.stripeProductId, product.stripePriceId);
-  }
 
   try {
-    await deleteDoc(productRef);
-    for (const imageUrl of imageUrls) {
-      await vercelBlobDeleteAction(imageUrl);
+    const productRef = doc(db, "products", id);
+    const docSnap = await getDoc(productRef);
+
+    if (!docSnap.exists()) {
+      return {
+        success: false,
+        message: `Product with ID ${id} was not found.`,
+      };
     }
-    await vercelBlobDeleteAction(thumbnailUrl);
+
+    const product = docSnap.data();
+    const imageUrls: string[] = Array.isArray(product?.images)
+      ? product.images
+      : [];
+    const thumbnailUrl: string =
+      typeof product?.thumbnail === "string" ? product.thumbnail : "";
+
+    if (product?.stripeProductId) {
+      await deleteProductStripe(product.stripeProductId, product.stripePriceId);
+    }
+
+    await deleteDoc(productRef);
+
+    for (const imageUrl of imageUrls) {
+      if (typeof imageUrl === "string" && imageUrl.startsWith("http")) {
+        await vercelBlobDeleteAction(imageUrl);
+      }
+    }
+
+    if (thumbnailUrl && thumbnailUrl.startsWith("http")) {
+      await vercelBlobDeleteAction(thumbnailUrl);
+    }
 
     return {
       success: true,

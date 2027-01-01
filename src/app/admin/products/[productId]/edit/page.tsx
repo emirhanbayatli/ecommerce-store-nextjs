@@ -10,6 +10,7 @@ import {
   allAvailabilityStatus,
   allReturnPolicies,
   Product,
+  Status,
   Tags,
 } from "../../../../../types/types";
 import { editProductAction } from "../../../../actions/admin/products";
@@ -62,9 +63,12 @@ export default function EditProduct() {
   }, [state, router]);
 
   useEffect(() => {
+    if (!params?.productId) return;
+    let cancelled = false;
     async function fetchData() {
       const docRef = doc(db, "products", params.productId);
       const docSnap = await getDoc(docRef);
+      if (cancelled) return;
       if (docSnap.exists()) {
         setProduct(docSnap.data() as Product);
       } else {
@@ -72,23 +76,41 @@ export default function EditProduct() {
       }
     }
     fetchData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [params?.productId]);
 
-  const [imagePreviews, setImagePreviews] = useState<string[]>();
-  const [thumbnailPreview, setThumbnailPreview] = useState<string>();
+  const [selectedImagePreviews, setSelectedImagePreviews] =
+    useState<string[] | null>(null);
+  const [selectedThumbnailPreview, setSelectedThumbnailPreview] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
-    if (product) {
-      setImagePreviews(product.images ?? []);
-      setThumbnailPreview(product.thumbnail ?? "");
-    }
-  }, [product]);
+    return () => {
+      selectedImagePreviews?.forEach((url) => {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      });
+    };
+  }, [selectedImagePreviews]);
+
+  useEffect(() => {
+    return () => {
+      if (selectedThumbnailPreview?.startsWith("blob:")) {
+        URL.revokeObjectURL(selectedThumbnailPreview);
+      }
+    };
+  }, [selectedThumbnailPreview]);
+
+  const imagePreviews = selectedImagePreviews ?? product?.images ?? [];
+  const thumbnailPreview = selectedThumbnailPreview ?? product?.thumbnail ?? "";
 
   const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files) {
       const urls = Array.from(files).map((file) => URL.createObjectURL(file));
-      setImagePreviews(urls);
+      setSelectedImagePreviews(urls);
     }
   };
 
@@ -96,7 +118,7 @@ export default function EditProduct() {
     const file = e.target.files?.[0];
     if (file) {
       const url = URL.createObjectURL(file);
-      setThumbnailPreview(url);
+      setSelectedThumbnailPreview(url);
     }
   };
 
@@ -772,7 +794,10 @@ export default function EditProduct() {
                   <input
                     {...register("status")}
                     type="radio"
-                    value="Standard"
+                    value={Status.standard}
+                    defaultChecked={
+                      !product.status || product.status === Status.standard
+                    }
                     className={inputClass}
                   />
                   Standard
@@ -782,7 +807,8 @@ export default function EditProduct() {
                   <input
                     {...register("status")}
                     type="radio"
-                    value="Explore"
+                    value={Status.explore}
+                    defaultChecked={product.status === Status.explore}
                     className={inputClass}
                   />
                   Explore
@@ -792,7 +818,8 @@ export default function EditProduct() {
                   <input
                     {...register("status")}
                     type="radio"
-                    value="Featured"
+                    value={Status.featured}
+                    defaultChecked={product.status === Status.featured}
                     className={inputClass}
                   />
                   Featured
@@ -879,8 +906,11 @@ export default function EditProduct() {
               type="submit"
               className="col-span-2 md:col-span-1"
             />
-            <Link className="col-span-2 md:col-span-1" href={"/admin/products"}>
-              <Button className="w-full " label="Cancel" />
+            <Link
+              className="col-span-2 md:col-span-1 inline-flex items-center justify-center bg-gray-500 hover:bg-gray-600 font-bold py-2 px-4 rounded text-white text-center transition-colors"
+              href="/admin/products"
+            >
+              Cancel
             </Link>
           </Form>
         </div>

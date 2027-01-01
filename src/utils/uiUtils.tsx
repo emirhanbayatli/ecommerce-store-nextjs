@@ -66,3 +66,21 @@ export function getErrorMessageFromCode(code: string): string {
 
 export const CURRENCY = "usd";
 export const CURRENCY_SYMBOL = "$";
+
+export function toCategorySlug(category: string): string {
+  return category.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+export function matchesCategorySlug(
+  routeSlug: string,
+  productCategory: string,
+): boolean {
+  if (!routeSlug || !productCategory) return false;
+  let decoded = routeSlug;
+  try {
+    decoded = decodeURIComponent(routeSlug);
+  } catch {
+    // Keep raw slug if URI decoding fails
+  }
+  return toCategorySlug(decoded) === toCategorySlug(productCategory);
+}

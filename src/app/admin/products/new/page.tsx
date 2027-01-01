@@ -5,6 +5,7 @@ import {
   Product,
   allAvailabilityStatus,
   allReturnPolicies,
+  Status,
 } from "../../../../types/types";
 import { useActionState, useEffect } from "react";
 import { addNewProductAction } from "../../../actions/admin/products";
@@ -79,12 +80,28 @@ export default function Admin() {
       returnPolicy: state.inputs?.returnPolicy || allReturnPolicies[0],
       images: state.inputs?.images || [],
       thumbnail: state.inputs?.thumbnail || "",
-      status: state.inputs?.status || "standard",
+      status: state.inputs?.status || Status.standard,
     },
   });
 
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      imagePreviews.forEach((url) => {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+      });
+    };
+  }, [imagePreviews]);
+
+  useEffect(() => {
+    return () => {
+      if (thumbnailPreview?.startsWith("blob:")) {
+        URL.revokeObjectURL(thumbnailPreview);
+      }
+    };
+  }, [thumbnailPreview]);
 
   const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -812,8 +829,11 @@ export default function Admin() {
           type="submit"
           label="Create Product"
         />
-        <Link href={"/admin/products"} className="col-span-2 md:col-span-1">
-          <Button className="w-full" label="Cancel" />
+        <Link
+          href="/admin/products"
+          className="col-span-2 md:col-span-1 inline-flex items-center justify-center bg-gray-500 hover:bg-gray-600 font-bold py-2 px-4 rounded text-white text-center transition-colors"
+        >
+          Cancel
         </Link>
       </Form>
     </main>

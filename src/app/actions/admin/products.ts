@@ -12,7 +12,6 @@ import {
 import { z } from "zod";
 import { db, collections } from "../../../utils/firebase";
 import { vercelBlobPutAction } from "../../../utils/vercelBlob";
-
 import {
   getDocs,
   getDoc,
@@ -24,6 +23,8 @@ import {
 import { addProductStripe, updateProductStripe } from "./utilsStripe";
 import { vercelBlobDeleteAction } from "@/utils/vercelDeleteAction";
 import { requireAdmin } from "@/utils/serverAuth";
+
+const FALLBACK_PRODUCT_IMAGE = "/error-image.png";
 
 const productSchema = z.object({
   title: z
@@ -113,6 +114,7 @@ export async function addNewProductAction(
       message: "Unauthorized: Admin privileges required.",
     };
   }
+
   const rawData = {
     title: formData.get("title") as string,
     description: formData.get("description") as string,
@@ -150,35 +152,52 @@ export async function addNewProductAction(
       errors: result.error.flatten().fieldErrors,
     };
   }
+
+  // Check duplicate title BEFORE uploading images to Vercel Blob
+  const existingProducts = await getProductsAction();
+  const normalizedTitle = result.data.title.trim().toLowerCase();
+  const duplicate = existingProducts.find(
+    (product) => product.title.trim().toLowerCase() === normalizedTitle,
+  );
+  if (duplicate) {
+    return {
+      success: false,
+      message: "A product with this title already exists.",
+      inputs: { ...rawData },
+      errors: {
+        title: ["Two products cannot have the same title!"],
+      },
+    };
+  }
+
   const id = Date.now().toString();
   const dateNow = Date.now().toString();
   const blobResult = await vercelBlobPutAction({
     formData,
     rawData,
-    id: id,
+    id,
   });
 
   if (!blobResult.success) {
     return {
       success: false,
-      message: "Failed adding images",
+      message: blobResult.message || "Failed adding images",
       inputs: { ...rawData },
       errors: blobResult.errors,
     };
   }
 
-  const imageUrls = blobResult.data?.images;
-  const thumbnailUrl = blobResult.data?.thumbnail;
+  const uploadedImages = blobResult.data?.images ?? [];
+  const uploadedThumbnail = blobResult.data?.thumbnail ?? "";
+  const finalImages =
+    uploadedImages.length > 0
+      ? uploadedImages
+      : uploadedThumbnail
+        ? [uploadedThumbnail]
+        : [FALLBACK_PRODUCT_IMAGE];
+  const finalThumbnail = uploadedThumbnail || finalImages[0];
 
   try {
-    const title = formData.get("title") as string;
-    const products = await getProductsAction();
-    const found = products.find((product) => product.title === title);
-
-    if (found) {
-      throw new Error("Two products cannot have the same title!");
-    }
-
     const stripe = await addProductStripe(result);
 
     await setDoc(doc(db, collections.products, id), {
@@ -198,8 +217,8 @@ export async function addNewProductAction(
       availabilityStatus: result.data.availabilityStatus,
       minimumOrderQuantity: result.data.minimumOrderQuantity,
       returnPolicy: result.data.returnPolicy,
-      images: imageUrls,
-      thumbnail: thumbnailUrl,
+      images: finalImages,
+      thumbnail: finalThumbnail,
       meta: {
         createdAt: dateNow,
         updatedAt: dateNow,
@@ -213,14 +232,14 @@ export async function addNewProductAction(
       success: true,
       message: "The product is created successfully",
       data: {
-        id: id,
+        id,
         ...result.data,
         rating: 0,
-        images: imageUrls || [],
-        thumbnail: thumbnailUrl ? thumbnailUrl : "",
+        images: finalImages,
+        thumbnail: finalThumbnail,
         meta: {
-          createdAt: String(dateNow),
-          updatedAt: String(dateNow),
+          createdAt: dateNow,
+          updatedAt: dateNow,
           barcode: "",
           qrCode: "",
         },
@@ -228,6 +247,12 @@ export async function addNewProductAction(
     };
   } catch (err) {
     console.error("Error adding a new product to Firebase", err);
+    for (const img of uploadedImages) {
+      await vercelBlobDeleteAction(img);
+    }
+    if (uploadedThumbnail) {
+      await vercelBlobDeleteAction(uploadedThumbnail);
+    }
     return {
       success: false,
       message: "Failed creating a new product in the database",
@@ -239,37 +264,55 @@ export async function addNewProductAction(
 export async function getProductsAction(): Promise<Product[]> {
   try {
     const querySnapshot = await getDocs(collection(db, "products"));
-    const products = querySnapshot.docs.map((doc) => {
-      const data = doc.data();
+    const products = querySnapshot.docs.map((docSnap) => {
+      const data = docSnap.data();
+      const rawImages = Array.isArray(data.images)
+        ? data.images.filter(
+            (img: unknown): img is string =>
+              typeof img === "string" && img.trim().length > 0,
+          )
+        : [];
+      const rawThumbnail =
+        typeof data.thumbnail === "string" && data.thumbnail.trim().length > 0
+          ? data.thumbnail
+          : rawImages[0] ?? FALLBACK_PRODUCT_IMAGE;
 
       return {
-        id: doc.id,
+        id: docSnap.id,
         title: data.title,
         description: data.description,
         category: data.category,
-        price: data.price,
-        discountPercentage: data.discountPercentage,
-        stock: data.stock,
-        tags: data.tags,
-        brand: data.brand,
-        sku: data.sku,
-        weight: data.weight,
-        dimensions: data.dimensions,
-        warrantyInformation: data.warrantyInformation,
-        shippingInformation: data.shippingInformation,
-        availabilityStatus: data.availabilityStatus,
-        minimumOrderQuantity: data.minimumOrderQuantity,
-        returnPolicy: data.returnPolicy,
-        images: data.images,
-        thumbnail: data.thumbnail,
+        price: Number(data.price ?? 0),
+        discountPercentage: Number(data.discountPercentage ?? 0),
+        stock: Number(data.stock ?? 0),
+        tags: data.tags ?? [],
+        brand: data.brand ?? "",
+        sku: data.sku ?? "",
+        weight: Number(data.weight ?? 0),
+        dimensions: {
+          width: Number(data.dimensions?.width ?? 0),
+          height: Number(data.dimensions?.height ?? 0),
+          depth: Number(data.dimensions?.depth ?? 0),
+        },
+        warrantyInformation: data.warrantyInformation ?? "",
+        shippingInformation: data.shippingInformation ?? "",
+        availabilityStatus:
+          data.availabilityStatus ?? AvailabilityStatus.IN_STOCK,
+        minimumOrderQuantity: Number(data.minimumOrderQuantity ?? 1),
+        returnPolicy: data.returnPolicy ?? ReturnPolicy.NO_RETURN,
+        images: rawImages.length > 0 ? rawImages : [rawThumbnail],
+        thumbnail: rawThumbnail,
         rating: data.rating,
+        reviews: data.reviews,
         meta: {
-          createdAt: data.meta?.createdAt ?? 0,
-          updatedAt: data.meta?.updatedAt ?? 0,
+          createdAt: String(data.meta?.createdAt ?? "0"),
+          updatedAt: String(data.meta?.updatedAt ?? "0"),
+          barcode: String(data.meta?.barcode ?? ""),
+          qrCode: String(data.meta?.qrCode ?? ""),
         },
         stripeProductId: data.stripeProductId,
         stripePriceId: data.stripePriceId,
-        status: data.status,
+        status: data.status ?? Status.standard,
       };
     });
     return products as Product[];
@@ -282,7 +325,7 @@ export async function getProductsAction(): Promise<Product[]> {
 export async function editProductAction(
   currentState: EditProductFormState | null,
   formData: FormData,
-) {
+): Promise<EditProductFormState> {
   try {
     await requireAdmin();
   } catch {
@@ -291,10 +334,8 @@ export async function editProductAction(
       message: "Unauthorized: Admin privileges required.",
     };
   }
-  const rawData = {
-    stripeProductId: formData.get("stripeProductId") as string,
-    stripePriceId: formData.get("stripePriceId") as string,
-    productId: formData.get("productId") as string,
+
+  const rawInputFields = {
     title: formData.get("title") as string,
     description: formData.get("description") as string,
     category: formData.get("category") as Category,
@@ -317,70 +358,131 @@ export async function editProductAction(
     ) as AvailabilityStatus,
     minimumOrderQuantity: Number(formData.get("minimumOrderQuantity")),
     returnPolicy: formData.get("returnPolicy") as ReturnPolicy,
-    images: formData.getAll("images") as string[],
-    thumbnail: formData.get("thumbnail") as string,
     status: formData.get("status") as Status,
   };
-  const result = productSchema.safeParse(rawData);
+
+  const result = productSchema.safeParse(rawInputFields);
   if (!result.success) {
     return {
       success: false,
-      message: "Error updating a product to Firebase",
-      inputs: { ...rawData },
+      message: "Please correct the form input",
+      inputs: { ...rawInputFields },
       errors: result.error.flatten().fieldErrors,
     };
   }
 
   const productId = formData.get("productId") as string;
+  if (!productId) {
+    return {
+      success: false,
+      message: "Missing product ID",
+      inputs: { ...rawInputFields },
+    };
+  }
+
   const productRef = doc(db, "products", productId);
   const productSnap = await getDoc(productRef);
-  const id = Date.now().toString();
+  if (!productSnap.exists()) {
+    return {
+      success: false,
+      message: "Product not found in database",
+      inputs: { ...rawInputFields },
+    };
+  }
 
-  const existingImages = productSnap.data()?.images || [];
-  const existingThumbnail = productSnap.data()?.thumbnail || "";
+  // Prevent renaming a product to collide with another existing product's title
+  const existingProducts = await getProductsAction();
+  const normalizedTitle = result.data.title.trim().toLowerCase();
+  const duplicate = existingProducts.find(
+    (p) =>
+      p.id !== productId && p.title.trim().toLowerCase() === normalizedTitle,
+  );
+  if (duplicate) {
+    return {
+      success: false,
+      message: "Another product already uses this title.",
+      inputs: { ...rawInputFields },
+      errors: {
+        title: ["Two products cannot have the same title!"],
+      },
+    };
+  }
+
+  const existingData = productSnap.data();
+  const existingImages: string[] = Array.isArray(existingData?.images)
+    ? existingData.images
+    : [];
+  const existingThumbnail: string =
+    typeof existingData?.thumbnail === "string" ? existingData.thumbnail : "";
 
   const images = formData.getAll("images") as File[];
-  const thumbnail = formData.get("thumbnail") as File;
+  const thumbnail = formData.get("thumbnail") as File | null;
 
-  const imagesSelected = images.some((image) => image && image.size > 0);
-  const thumbnailSelected = thumbnail.size > 0;
+  const imagesSelected = images.some(
+    (image) => image && typeof image.size === "number" && image.size > 0,
+  );
+  const thumbnailSelected = Boolean(
+    thumbnail && typeof thumbnail.size === "number" && thumbnail.size > 0,
+  );
 
   let imageUrls = existingImages;
   let thumbnailUrl = existingThumbnail;
 
-  if (imagesSelected === true || thumbnailSelected === true) {
-    if (existingImages) {
-      for (const image of existingImages) {
-        await vercelBlobDeleteAction(image);
-      }
-    }
-
-    await vercelBlobDeleteAction(existingThumbnail);
+  if (imagesSelected || thumbnailSelected) {
     const blobResult = await vercelBlobPutAction({
       formData,
-      rawData,
-      id: id,
+      rawData: rawInputFields,
+      id: `${productId}-${Date.now()}`,
     });
 
     if (!blobResult.success) {
       return {
         success: false,
-        message: "Failed updating images",
-        inputs: { ...rawData },
+        message: blobResult.message || "Failed updating images",
+        inputs: { ...rawInputFields },
         errors: blobResult.errors,
       };
     }
-    if (blobResult.success) {
-      imageUrls = blobResult.data?.images;
-      thumbnailUrl = blobResult.data?.thumbnail;
+
+    if (imagesSelected && blobResult.data?.images?.length) {
+      for (const oldImage of existingImages) {
+        if (typeof oldImage === "string" && oldImage.startsWith("http")) {
+          await vercelBlobDeleteAction(oldImage);
+        }
+      }
+      imageUrls = blobResult.data.images;
+    }
+
+    if (thumbnailSelected && blobResult.data?.thumbnail) {
+      if (existingThumbnail && existingThumbnail.startsWith("http")) {
+        await vercelBlobDeleteAction(existingThumbnail);
+      }
+      thumbnailUrl = blobResult.data.thumbnail;
     }
   }
 
-  const stripe = await updateProductStripe(
-    rawData.stripeProductId,
-    rawData.stripePriceId,
+  const currentStripeProductId =
+    (formData.get("stripeProductId") as string) ||
+    existingData?.stripeProductId ||
+    "";
+  const currentStripePriceId =
+    (formData.get("stripePriceId") as string) ||
+    existingData?.stripePriceId ||
+    "";
+
+  const stripeResult = await updateProductStripe(
+    currentStripeProductId,
+    currentStripePriceId,
     result,
   );
+
+  if (!stripeResult.success) {
+    return {
+      success: false,
+      message: "Failed updating product pricing in Stripe",
+      inputs: { ...rawInputFields },
+    };
+  }
 
   try {
     await updateDoc(productRef, {
@@ -400,27 +502,30 @@ export async function editProductAction(
       availabilityStatus: result.data.availabilityStatus,
       minimumOrderQuantity: result.data.minimumOrderQuantity,
       returnPolicy: result.data.returnPolicy,
-      images: imageUrls,
-      thumbnail: thumbnailUrl,
+      images: imageUrls.length > 0 ? imageUrls : [FALLBACK_PRODUCT_IMAGE],
+      thumbnail: thumbnailUrl || imageUrls[0] || FALLBACK_PRODUCT_IMAGE,
       meta: {
+        ...(existingData?.meta ?? {}),
+        createdAt: String(
+          existingData?.meta?.createdAt ?? Date.now().toString(),
+        ),
         updatedAt: Date.now().toString(),
       },
-      stripeProductId: stripe.updatedProductId || "",
-      stripePriceId: stripe.newPriceId || "",
+      stripeProductId: stripeResult.updatedProductId || currentStripeProductId,
+      stripePriceId: stripeResult.newPriceId || currentStripePriceId,
       status: result.data.status,
     });
 
     return {
       success: true,
-      message: "The product is updating successfully",
+      message: "The product is updated successfully",
     };
   } catch (error) {
     console.error("Error updating a product to Firebase", error);
+    return {
+      success: false,
+      message: "Failed updating a product in the database",
+      inputs: { ...rawInputFields },
+    };
   }
-
-  return {
-    success: false,
-    message: "Failed updating a product in the database",
-    inputs: { ...rawData },
-  };
 }

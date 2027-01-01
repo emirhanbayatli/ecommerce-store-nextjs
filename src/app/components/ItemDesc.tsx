@@ -3,6 +3,7 @@ import { Button } from "../components/Button";
 import { useCartDispatchContext } from "../CartContextProvider";
 import Carousel from "./Carousel";
 import { CURRENCY_SYMBOL, discountCalculation } from "@/utils/uiUtils";
+import { AvailabilityStatus } from "@/types/types";
 
 export interface ItemDescProps {
   id: string;
@@ -12,8 +13,11 @@ export interface ItemDescProps {
   price: number;
   rating: string;
   description: string;
-  stripePriceId: string;
+  stripePriceId?: string;
   discount?: number;
+  stock?: number;
+  availabilityStatus?: AvailabilityStatus | string;
+  minimumOrderQuantity?: number;
 }
 
 export default function ItemDesc({
@@ -25,14 +29,22 @@ export default function ItemDesc({
   rating,
   description,
   discount,
+  stock,
+  availabilityStatus,
+  minimumOrderQuantity = 1,
 }: ItemDescProps) {
   const cartDispatch = useCartDispatchContext();
-  if (!cartDispatch)
+  if (!cartDispatch) {
     throw new Error(
       "CartDispatchContext is undefined. Make sure your component is wrapped in the CartContextProvider.",
     );
+  }
 
   const { addProductToCart } = cartDispatch;
+
+  const isOutOfStock =
+    (typeof stock === "number" && stock <= 0) ||
+    availabilityStatus === AvailabilityStatus.OUT_OF_STOCK;
 
   return (
     <div className="flex items-center justify-center py-8">
@@ -41,8 +53,14 @@ export default function ItemDesc({
           <Carousel images={imgSrc} />
         </div>
         <div className="w-full md:w-1/2 p-8 flex flex-col space-y-4">
-          <span className="bg-green-100 text-green-700 text-xs font-semibold px-2.5 py-0.5 rounded-full self-start">
-            In Stock
+          <span
+            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full self-start ${
+              isOutOfStock
+                ? "bg-red-100 text-red-700"
+                : "bg-green-100 text-green-700"
+            }`}
+          >
+            {isOutOfStock ? "Out of Stock" : "In Stock"}
           </span>
           <h1 className="text-gray-900 font-bold text-3xl">{title}</h1>
           <div className="flex text-yellow-500">
@@ -52,6 +70,11 @@ export default function ItemDesc({
           <p className="text-gray-600 text-base leading-relaxed">
             {description}
           </p>
+          {minimumOrderQuantity > 1 && (
+            <p className="text-xs text-gray-500">
+              Minimum order quantity: {minimumOrderQuantity}
+            </p>
+          )}
           <div className="flex items-baseline space-x-3 pt-4">
             {discount && discount > 0 ? (
               <>
@@ -70,9 +93,15 @@ export default function ItemDesc({
             )}
           </div>
           <Button
-            label="Add To Cart"
+            label={isOutOfStock ? "Out of Stock" : "Add To Cart"}
+            disabled={isOutOfStock}
             className="my-4"
-            onClick={() => addProductToCart(id.toString(), stripePriceId)}
+            onClick={() =>
+              addProductToCart(id.toString(), stripePriceId, {
+                minOrderQuantity: minimumOrderQuantity,
+                maxStock: stock,
+              })
+            }
           />
         </div>
       </div>
