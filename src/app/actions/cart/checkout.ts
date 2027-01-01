@@ -12,6 +12,7 @@ import { logger } from "@/utils/logger";
 
 export interface CheckoutActionState {
   error?: string;
+  requiresAuth?: boolean;
 }
 
 const ALLOWED_SHIPPING_COUNTRIES = [
@@ -66,7 +67,13 @@ export async function checkout(
 
   const headerStore = await headers();
   const sessionUser = await getSessionUser();
-  const userId = sessionUser?.uid ?? "guest";
+  if (!sessionUser) {
+    return {
+      error: "Please sign in to complete your purchase.",
+      requiresAuth: true,
+    };
+  }
+  const userId = sessionUser.uid;
   const ip =
     headerStore.get("x-forwarded-for")?.split(",")[0].trim() ??
     headerStore.get("x-real-ip") ??
@@ -164,6 +171,8 @@ export async function checkout(
     const session = await stripe.checkout.sessions.create({
       line_items,
       mode: "payment",
+      allow_promotion_codes: true,
+      customer_email: sessionUser?.email ?? undefined,
       shipping_address_collection: {
         allowed_countries: [...ALLOWED_SHIPPING_COUNTRIES],
       },
