@@ -1,74 +1,55 @@
 import "server-only";
-import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth as getAdminAuth } from "firebase-admin/auth";
-import { doc, getDoc } from "firebase/firestore";
 import { cookies } from "next/headers";
-import { db, UserRoles } from "./firebase";
+import { UserRoles } from "./firebase";
+import {
+  getAdminAuth,
+  getAdminDb,
+  hasServiceAccountCredentials,
+} from "@/lib/server/firebaseAdmin";
+import { logger } from "./logger";
 
 export const SESSION_COOKIE_NAME = "__session";
+const SESSION_EXPIRES_IN_MS = 5 * 24 * 60 * 60 * 1000;
+const ID_TOKEN_MAX_AGE_SECONDS = 60 * 60;
 
 export interface VerifiedSessionUser {
   uid: string;
   email: string | null;
   role: string;
-  idToken: string;
 }
 
-function ensureFirebaseAdmin() {
-  if (getApps().length > 0) {
-    return getApps()[0];
-  }
+export function getSessionCookieMaxAgeSeconds(): number {
+  return hasServiceAccountCredentials()
+    ? Math.floor(SESSION_EXPIRES_IN_MS / 1000)
+    : ID_TOKEN_MAX_AGE_SECONDS;
+}
 
-  const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  if (serviceAccountRaw) {
-    const parsed = JSON.parse(serviceAccountRaw);
-    return initializeApp({
-      credential: cert(parsed),
-      projectId: parsed.project_id || process.env.NEXT_PUBLIC_PROJECT_ID,
-    });
+export async function createServerSessionCookie(
+  idToken: string,
+): Promise<string> {
+  if (!hasServiceAccountCredentials()) {
+    return idToken;
   }
-
-  return initializeApp({
-    projectId: process.env.NEXT_PUBLIC_PROJECT_ID,
+  return getAdminAuth().createSessionCookie(idToken, {
+    expiresIn: SESSION_EXPIRES_IN_MS,
   });
 }
 
-async function fetchUserRole(uid: string, idToken: string): Promise<string> {
-  const projectId = process.env.NEXT_PUBLIC_PROJECT_ID;
-  if (projectId) {
-    try {
-      const res = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-          projectId,
-        )}/databases/(default)/documents/users/${encodeURIComponent(uid)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-          },
-          cache: "no-store",
-        },
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          fields?: { role?: { stringValue?: string } };
-        };
-        const restRole = json.fields?.role?.stringValue;
-        if (restRole) {
-          return restRole;
-        }
-      }
-    } catch {
-      // Fallback to client Firestore SDK below
-    }
-  }
-
+async function fetchUserRole(uid: string): Promise<string> {
   try {
-    const snap = await getDoc(doc(db, "users", uid));
-    if (snap.exists()) {
-      return (snap.data()?.role as string) || UserRoles.USER;
+    const snap = await getAdminDb().collection("users").doc(uid).get();
+    if (snap.exists) {
+      const role = snap.data()?.role;
+      if (typeof role === "string" && role.length > 0) {
+        return role;
+      }
     }
-  } catch {
-    // Default to standard user role if document cannot be read
+  } catch (error) {
+    logger.warn(
+      "serverAuth",
+      `Unable to read role for user ${uid}; defaulting to standard user`,
+      error,
+    );
   }
 
   return UserRoles.USER;
@@ -79,22 +60,48 @@ export async function verifyIdTokenAndGetUser(
 ): Promise<VerifiedSessionUser | null> {
   if (!idToken) return null;
   try {
-    ensureFirebaseAdmin();
     const decoded = await getAdminAuth().verifyIdToken(idToken);
     const claimRole =
       typeof decoded.role === "string" ? decoded.role : undefined;
-    const role = claimRole ?? (await fetchUserRole(decoded.uid, idToken));
+    const role = claimRole ?? (await fetchUserRole(decoded.uid));
 
     return {
       uid: decoded.uid,
       email: decoded.email ?? null,
       role,
-      idToken,
     };
   } catch (error) {
-    console.error("Failed to verify Firebase ID token:", error);
+    logger.error("serverAuth", "Failed to verify Firebase ID token", error);
     return null;
   }
+}
+
+export async function verifySessionToken(
+  token: string,
+): Promise<VerifiedSessionUser | null> {
+  if (!token) return null;
+
+  if (hasServiceAccountCredentials()) {
+    try {
+      const decoded = await getAdminAuth().verifySessionCookie(token, true);
+      const claimRole =
+        typeof decoded.role === "string" ? decoded.role : undefined;
+      const role = claimRole ?? (await fetchUserRole(decoded.uid));
+      return {
+        uid: decoded.uid,
+        email: decoded.email ?? null,
+        role,
+      };
+    } catch (error) {
+      logger.warn(
+        "serverAuth",
+        "Session cookie verification failed; attempting ID token verification",
+        error,
+      );
+    }
+  }
+
+  return verifyIdTokenAndGetUser(token);
 }
 
 export async function getSessionUser(): Promise<VerifiedSessionUser | null> {
@@ -102,8 +109,9 @@ export async function getSessionUser(): Promise<VerifiedSessionUser | null> {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (!token) return null;
-    return await verifyIdTokenAndGetUser(token);
-  } catch {
+    return await verifySessionToken(token);
+  } catch (error) {
+    logger.warn("serverAuth", "Failed to read session cookie", error);
     return null;
   }
 }

@@ -1,33 +1,19 @@
 import Link from "next/link";
-import { getProductsAction } from "./actions/admin/products";
+import type { Metadata } from "next";
+import { getCachedProducts } from "@/lib/server/productsData";
 import ProductCard from "./components/ProductCard";
 import { CategoryCard } from "./components/CategoryCard";
 import { HeroWithSearch } from "./components/HeroWithSearch";
 import FeaturedArea from "./components/FeaturedArea";
-import { Product } from "@/types/types";
 
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Home",
+  description:
+    "Explore featured tech products, laptops, smartphones, and accessories with secure checkout.",
+};
 
 export default async function Home() {
-  let products: Product[] | null = null;
-  try {
-    products = await getProductsAction();
-  } catch (error) {
-    console.error("Failed loading home products:", error);
-  }
-
-  if (!products) {
-    return (
-      <div className="flex justify-center items-center min-h-screen flex-col gap-4">
-        <h1 className="text-3xl text-gray-600 text-center">
-          Something went wrong!
-        </h1>
-        <Link className="text-xl text-blue-600 hover:underline" href="/">
-          Try Again
-        </Link>
-      </div>
-    );
-  }
+  const products = await getCachedProducts();
 
   const exploreProducts = products.filter((product) =>
     product.status?.includes("Explore"),
@@ -35,7 +21,7 @@ export default async function Home() {
 
   return (
     <div className="p-4 md:p-12">
-      <HeroWithSearch products={products} />
+      <HeroWithSearch />
       <div className="mx-auto px-4 grid lg:grid-cols-4 gap-4 sm:grid-cols-1">
         <section className="my-8 col-span-3">
           <h2 className="font-bold text-3xl mb-6">Explore Products</h2>

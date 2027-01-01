@@ -1,9 +1,14 @@
 "use server";
 
-import { db } from "@/utils/firebase";
+import {
+  getAdminAuth,
+  getAdminDb,
+  hasServiceAccountCredentials,
+} from "@/lib/server/firebaseAdmin";
 import { requireAdmin } from "@/utils/serverAuth";
-import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
-import { OrderStatus } from "./postOrderAction";
+import { UserRoles } from "@/utils/firebase";
+import { logger } from "@/utils/logger";
+import { OrderStatus } from "@/types/types";
 
 export interface AdminCustomerRecord {
   id: string;
@@ -22,16 +27,18 @@ export interface AdminOrderRecord {
   createdAtIso: string;
 }
 
-export async function getAdminCustomersAction(): Promise<AdminCustomerRecord[]> {
+export async function getAdminCustomersAction(): Promise<
+  AdminCustomerRecord[]
+> {
   await requireAdmin();
-  const querySnapshot = await getDocs(collection(db, "users"));
+  const querySnapshot = await getAdminDb().collection("users").get();
   return querySnapshot.docs.map((docSnap) => {
     const data = docSnap.data();
     return {
       id: docSnap.id,
       uid: String(data.uid ?? docSnap.id),
       email: String(data.email ?? ""),
-      role: String(data.role ?? "user"),
+      role: String(data.role ?? UserRoles.USER),
       createdAt: String(data.createdAt ?? ""),
     };
   });
@@ -42,34 +49,68 @@ export async function updateCustomerRoleAction(
   newRole: "admin" | "user",
 ) {
   const admin = await requireAdmin();
-  if (customerId === admin.uid && newRole !== "admin") {
+  if (customerId === admin.uid && newRole !== UserRoles.ADMIN) {
     return {
       success: false,
       message: "You cannot remove your own admin role.",
     };
   }
 
-  await updateDoc(doc(db, "users", customerId), { role: newRole });
+  const userRef = getAdminDb().collection("users").doc(customerId);
+  const targetSnap = await userRef.get();
+  if (!targetSnap.exists) {
+    return {
+      success: false,
+      message: "Customer record not found.",
+    };
+  }
+
+  const currentRole = String(targetSnap.data()?.role ?? UserRoles.USER);
+  if (currentRole === UserRoles.SUPER_ADMIN) {
+    return {
+      success: false,
+      message: "Super admin role cannot be modified.",
+    };
+  }
+
+  await userRef.update({ role: newRole });
+
+  if (hasServiceAccountCredentials()) {
+    try {
+      await getAdminAuth().setCustomUserClaims(customerId, { role: newRole });
+    } catch (error) {
+      logger.warn(
+        "usersAndOrders",
+        `Updated Firestore role for ${customerId} but failed to sync custom claim`,
+        error,
+      );
+    }
+  }
+
   return { success: true };
 }
 
 export async function getAdminOrdersAction(): Promise<AdminOrderRecord[]> {
   await requireAdmin();
-  const snapshot = await getDocs(collection(db, "orders"));
-  return snapshot.docs.map((docSnap) => {
-    const data = docSnap.data();
-    const createdAtDate: Date = data.createdAt?.toDate
-      ? data.createdAt.toDate()
-      : new Date(data.createdAt ?? Date.now());
-    return {
-      id: docSnap.id,
-      userId: String(data.userId ?? "guest"),
-      userName: String(data.userName ?? "Customer"),
-      totalAmount: Number(data.totalAmount ?? 0),
-      status: (data.status as OrderStatus) ?? OrderStatus.Pending,
-      createdAtIso: createdAtDate.toISOString(),
-    };
-  });
+  const snapshot = await getAdminDb().collection("orders").get();
+  return snapshot.docs
+    .map((docSnap) => {
+      const data = docSnap.data();
+      const createdAtValue = data.createdAt;
+      const createdAtDate: Date =
+        createdAtValue && typeof createdAtValue.toDate === "function"
+          ? createdAtValue.toDate()
+          : new Date(createdAtValue ?? Date.now());
+      return {
+        id: docSnap.id,
+        userId: String(data.userId ?? "guest"),
+        userName: String(data.userName ?? "Customer"),
+        totalAmount: Number(data.totalAmount ?? 0),
+        status: (data.status as OrderStatus) ?? OrderStatus.Pending,
+        createdAtIso: createdAtDate.toISOString(),
+      };
+    })
+    .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
 }
 
 export async function updateAdminOrderStatusAction(
@@ -80,6 +121,9 @@ export async function updateAdminOrderStatusAction(
   if (!Object.values(OrderStatus).includes(newStatus)) {
     throw new Error("Invalid order status");
   }
-  await updateDoc(doc(db, "orders", orderId), { status: newStatus });
+  await getAdminDb()
+    .collection("orders")
+    .doc(orderId)
+    .update({ status: newStatus });
   return { success: true };
 }

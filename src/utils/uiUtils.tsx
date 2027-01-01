@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { logger } from "./logger";
 
 export function showStar(n: number) {
   if (n < 0 || n > 5) {
@@ -10,9 +11,11 @@ export function showStar(n: number) {
   const empty = "☆".repeat(5 - full - (half ? 1 : 0));
   return "★".repeat(full) + half + empty;
 }
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
 export function discountCalculation(
   price: number,
   discountPercentage: number,
@@ -79,8 +82,12 @@ export function matchesCategorySlug(
   let decoded = routeSlug;
   try {
     decoded = decodeURIComponent(routeSlug);
-  } catch {
-    // Keep raw slug if URI decoding fails
+  } catch (error) {
+    logger.warn(
+      "uiUtils",
+      `Failed to decode category slug "${routeSlug}"`,
+      error,
+    );
   }
   return toCategorySlug(decoded) === toCategorySlug(productCategory);
 }

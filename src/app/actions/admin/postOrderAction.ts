@@ -1,84 +1,126 @@
-import { AvailabilityStatus } from "@/types/types";
-import {
-  doc,
-  updateDoc,
-  collection,
-  addDoc,
-  getDoc,
-  getDocs,
-  query,
-  setDoc,
-  where,
-  Timestamp,
-} from "firebase/firestore";
-import { db } from "../../../utils/firebase";
+import "server-only";
+import { Timestamp } from "firebase-admin/firestore";
+import Stripe from "stripe";
 import { Resend } from "resend";
+import {
+  AvailabilityStatus,
+  OrderItem,
+  OrderStatus,
+  ShippingAddress,
+} from "@/types/types";
+import { getAdminDb } from "@/lib/server/firebaseAdmin";
+import { logger } from "@/utils/logger";
 
-export interface OrderItem {
+export { OrderStatus };
+export type { OrderItem, ShippingAddress };
+
+interface MetadataItem {
   productId: string;
-  name: string;
-  stripePriceId: string;
   quantity: number;
-  price: number;
 }
 
-export enum OrderStatus {
-  Pending = "Pending",
-  Paid = "Paid",
-  Shipped = "Shipped",
-  Delivered = "Delivered",
-  Canceled = "Canceled",
+function parseMetadataItems(raw: string | undefined): MetadataItem[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is MetadataItem =>
+        Boolean(item) &&
+        typeof item.productId === "string" &&
+        item.productId.trim().length > 0 &&
+        Number.isFinite(Number(item.quantity)) &&
+        Number(item.quantity) > 0,
+    );
+  } catch (error) {
+    logger.warn(
+      "postOrderAction",
+      "Failed to parse checkout session metadata items",
+      error,
+    );
+    return [];
+  }
 }
 
-export interface OrderData {
-  stripeSessionId?: string;
-  userName: string;
-  userId: string;
-  items: OrderItem[];
-  totalAmount: number;
-  status: OrderStatus;
-}
-
-export async function hasProcessedStripeSession(
-  sessionId: string,
-): Promise<boolean> {
-  if (!sessionId) return false;
-  const existingSnap = await getDoc(doc(db, "orders", sessionId));
-  return existingSnap.exists();
-}
-
-export async function updateStockAction(
-  stripePriceId: string,
-  productsQuantity: number,
-): Promise<string | null> {
-  if (!stripePriceId || productsQuantity <= 0) {
+function extractShippingAddress(
+  session: Stripe.Checkout.Session,
+): ShippingAddress | null {
+  const addr =
+    session.collected_information?.shipping_details?.address ??
+    session.customer_details?.address;
+  if (!addr) {
     return null;
   }
+  return {
+    line1: addr.line1 ?? null,
+    line2: addr.line2 ?? null,
+    city: addr.city ?? null,
+    state: addr.state ?? null,
+    postalCode: addr.postal_code ?? null,
+    country: addr.country ?? null,
+  };
+}
 
-  try {
-    const q = query(
-      collection(db, "products"),
-      where("stripePriceId", "==", stripePriceId),
-    );
-    const snapshot = await getDocs(q);
-    let matchedProductId: string | null = null;
+export async function processCompletedCheckoutSession(
+  session: Stripe.Checkout.Session,
+  lineItems: Stripe.LineItem[],
+): Promise<{ alreadyProcessed: boolean; orderId: string }> {
+  const db = getAdminDb();
+  const orderRef = db.collection("orders").doc(session.id);
+  const metadataItems = parseMetadataItems(session.metadata?.items);
 
-    for (const productDoc of snapshot.docs) {
-      matchedProductId = productDoc.id;
-      const currentStock = Number(productDoc.data()?.stock ?? 0);
-      const nextStock = Math.max(0, currentStock - productsQuantity);
+  return db.runTransaction(async (tx) => {
+    const existingOrder = await tx.get(orderRef);
+    if (existingOrder.exists) {
+      return { alreadyProcessed: true, orderId: orderRef.id };
+    }
+
+    const stockTargets: Array<{
+      ref: FirebaseFirestore.DocumentReference;
+      snap: FirebaseFirestore.DocumentSnapshot;
+      quantity: number;
+    }> = [];
+
+    for (const target of metadataItems) {
+      const ref = db.collection("products").doc(target.productId);
+      const snap = await tx.get(ref);
+      if (snap.exists) {
+        stockTargets.push({ ref, snap, quantity: target.quantity });
+      }
+    }
+
+    for (const { ref, snap, quantity } of stockTargets) {
+      const currentStock = Number(snap.data()?.stock ?? 0);
+      const nextStock = Math.max(0, currentStock - quantity);
       const updates: Record<string, unknown> = { stock: nextStock };
       if (nextStock === 0) {
         updates.availabilityStatus = AvailabilityStatus.OUT_OF_STOCK;
       }
-      await updateDoc(doc(db, "products", productDoc.id), updates);
+      tx.update(ref, updates);
     }
 
-    return matchedProductId;
-  } catch (error) {
-    console.warn(error, "Firebase stock update action failed");
-    return null;
-  }
+    const items: OrderItem[] = lineItems.map((item, idx) => ({
+      productId: metadataItems[idx]?.productId ?? item.id,
+      name: item.description ?? "Product",
+      stripePriceId: item.price?.id ?? "unknown",
+      quantity: item.quantity ?? 0,
+      price: item.amount_total !== undefined ? item.amount_total / 100 : 0,
+    }));
+
+    tx.set(orderRef, {
+      stripeSessionId: session.id,
+      userName: session.customer_details?.name || "Customer",
+      userId: session.metadata?.userId || "guest",
+      customerEmail: session.customer_details?.email ?? null,
+      shippingAddress: extractShippingAddress(session),
+      items,
+      totalAmount: (session.amount_total ?? 0) / 100,
+      status: OrderStatus.Paid,
+      createdAt: Timestamp.now(),
+    });
+
+    return { alreadyProcessed: false, orderId: orderRef.id };
+  });
 }
 
 export async function sendConfirmationEmail(
@@ -105,23 +147,7 @@ export async function sendConfirmationEmail(
 
     return { success: true, data };
   } catch (err) {
-    console.warn("Error sending email:", err);
+    logger.warn("postOrderAction", "Error sending confirmation email", err);
     return { success: false, error: err };
   }
-}
-
-export async function saveOrderToFirestore(order: OrderData): Promise<string> {
-  const payload = {
-    ...order,
-    createdAt: Timestamp.now(),
-  };
-
-  if (order.stripeSessionId) {
-    const orderRef = doc(db, "orders", order.stripeSessionId);
-    await setDoc(orderRef, payload);
-    return orderRef.id;
-  }
-
-  const docRef = await addDoc(collection(db, "orders"), payload);
-  return docRef.id;
 }

@@ -9,6 +9,7 @@ import {
   syncServerSessionCookie,
   useAuthDispatchContext,
 } from "@/app/AuthContextProvider";
+import { logger } from "@/utils/logger";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/utils/firebase";
 import { FirebaseError } from "firebase/app";
@@ -64,8 +65,20 @@ export default function SignIn() {
       toast.success("User login was successful.");
 
       const userData = await getUsersFirebase(user);
+      const rawRedirect =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("redirect")
+          : null;
+      const safeRedirect =
+        rawRedirect &&
+        rawRedirect.startsWith("/") &&
+        !rawRedirect.startsWith("//")
+          ? rawRedirect
+          : null;
 
-      if (
+      if (safeRedirect) {
+        router.push(safeRedirect);
+      } else if (
         userData?.role === "admin" ||
         userData?.role === "superAdmin"
       ) {
@@ -77,10 +90,11 @@ export default function SignIn() {
       reset();
     } catch (error: unknown) {
       if (error instanceof FirebaseError) {
-        console.log("Error code:", error.code);
+        logger.warn("signIn", `Firebase sign-in error: ${error.code}`);
         toast.error(getErrorMessageFromCode(error.code));
         setUser(null);
       } else {
+        logger.error("signIn", "Unexpected sign-in error", error);
         toast.error("Unexpected error occurred.");
       }
     }
@@ -133,13 +147,19 @@ export default function SignIn() {
                 data-testid="email-input"
                 type="email"
                 placeholder="example@mail.com"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "signin-email-error" : undefined}
                 className={`w-full rounded-md border p-2 pl-10 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   errors.email ? "border-red-500" : "border-gray-300"
                 }`}
               />
             </div>
             {errors.email?.message && (
-              <p className="mt-1 text-sm text-red-600">
+              <p
+                id="signin-email-error"
+                role="alert"
+                className="mt-1 text-sm text-red-600"
+              >
                 {errors.email.message}
               </p>
             )}
@@ -172,6 +192,10 @@ export default function SignIn() {
                 data-testid="password-input"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={
+                  errors.password ? "signin-password-error" : undefined
+                }
                 className={`w-full rounded-md border p-2 pl-10 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   errors.password ? "border-red-500" : "border-gray-300"
                 }`}
@@ -190,7 +214,11 @@ export default function SignIn() {
               </button>
             </div>
             {errors.password?.message && (
-              <p className="mt-1 text-sm text-red-600">
+              <p
+                id="signin-password-error"
+                role="alert"
+                className="mt-1 text-sm text-red-600"
+              >
                 {errors.password.message}
               </p>
             )}

@@ -82,6 +82,8 @@ export default function ResetPassword() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="example@mail.com"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "reset-email-error" : undefined}
                 className={`w-full rounded-md border p-3 pl-10 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   error ? "border-red-500 ring-red-500" : "border-gray-300"
                 }`}
@@ -91,7 +93,12 @@ export default function ResetPassword() {
 
           <div className="h-4 text-center">
             {error && (
-              <p data-testid="error-message" className="text-sm text-red-600">
+              <p
+                id="reset-email-error"
+                role="alert"
+                data-testid="error-message"
+                className="text-sm text-red-600"
+              >
                 {error}
               </p>
             )}

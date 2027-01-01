@@ -1,14 +1,13 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
-import { ShoppingCart } from "lucide-react";
-import { useCartContext } from "../CartContextProvider";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Menu, ShoppingCart, X } from "lucide-react";
+import { Menu as HeadlessMenu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import { allCategories } from "@/types/types";
 import { toCategorySlug } from "@/utils/uiUtils";
+import { useCartContext } from "../CartContextProvider";
 import { useAuthContext } from "../AuthContextProvider";
-
-import { useState } from "react";
 
 export default function Navbar() {
   const auth = useAuthContext();
@@ -19,7 +18,10 @@ export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
-    <nav className="bg-white shadow-md sticky top-0 z-50">
+    <nav
+      aria-label="Main navigation"
+      className="bg-white shadow-md sticky top-0 z-50"
+    >
       <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
         <Link
           href="/"
@@ -30,15 +32,14 @@ export default function Navbar() {
 
         <ul className="hidden md:flex items-center gap-6 font-medium text-gray-700">
           <li>
-            <Menu as="div" className="relative">
+            <HeadlessMenu as="div" className="relative">
               <MenuButton className="inline-flex items-center gap-1 cursor-pointer hover:text-gray-500">
                 Categories
                 <ChevronDownIcon className="w-5 h-5 text-gray-400" />
               </MenuButton>
               <MenuItems
                 transition
-                className="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none
-                data-closed:scale-95 data-closed:opacity-0 data-enter:duration-100 data-enter:ease-out data-leave:duration-75 data-leave:ease-in"
+                className="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none data-closed:scale-95 data-closed:opacity-0 data-enter:duration-100 data-enter:ease-out data-leave:duration-75 data-leave:ease-in"
               >
                 <div className="py-1">
                   {allCategories.map((category) => (
@@ -53,7 +54,7 @@ export default function Navbar() {
                   ))}
                 </div>
               </MenuItems>
-            </Menu>
+            </HeadlessMenu>
           </li>
 
           <li>
@@ -75,6 +76,7 @@ export default function Navbar() {
           ) : (
             <li>
               <button
+                type="button"
                 onClick={auth.logout}
                 className="hover:text-gray-500 cursor-pointer"
               >
@@ -82,20 +84,26 @@ export default function Navbar() {
               </button>
             </li>
           )}
-          <li>
-            {auth.user && (
-              <Link href="/user" className="text-gray-600">
+
+          {auth.user && (
+            <li>
+              <Link href="/user" className="text-gray-600 hover:text-gray-900">
                 {userName}
               </Link>
-            )}
-          </li>
+            </li>
+          )}
 
           <li>
             <Link
               href="/cart"
+              aria-label={
+                totalCount > 0
+                  ? `Shopping cart with ${totalCount} items`
+                  : "Shopping cart"
+              }
               className="relative flex items-center hover:text-gray-500"
             >
-              <ShoppingCart size={20} />
+              <ShoppingCart size={20} aria-hidden="true" />
               {totalCount > 0 && (
                 <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
                   {totalCount}
@@ -106,26 +114,32 @@ export default function Navbar() {
         </ul>
 
         <button
-          className="md:hidden text-2xl"
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          type="button"
+          className="md:hidden p-2 rounded-md text-gray-700 hover:bg-gray-100"
+          aria-label="Toggle navigation menu"
+          aria-expanded={isMenuOpen}
+          aria-controls="mobile-nav-menu"
+          onClick={() => setIsMenuOpen((prev) => !prev)}
         >
-          ☰
+          {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
 
       {isMenuOpen && (
-        <div className="md:hidden bg-gray-50 shadow-inner">
+        <div
+          id="mobile-nav-menu"
+          className="md:hidden bg-gray-50 shadow-inner"
+        >
           <ul className="flex flex-col gap-4 p-4 font-medium text-gray-700">
             <li>
-              <Menu as="div" className="relative w-full">
+              <HeadlessMenu as="div" className="relative w-full">
                 <MenuButton className="flex w-full justify-between items-center hover:text-gray-500">
                   Categories
                   <ChevronDownIcon className="w-5 h-5 text-gray-400" />
                 </MenuButton>
                 <MenuItems
                   transition
-                  className="mt-2 w-full origin-top rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none
-                  data-closed:scale-95 data-closed:opacity-0 data-enter:duration-100 data-enter:ease-out data-leave:duration-75 data-leave:ease-in"
+                  className="mt-2 w-full origin-top rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none data-closed:scale-95 data-closed:opacity-0 data-enter:duration-100 data-enter:ease-out data-leave:duration-75 data-leave:ease-in"
                 >
                   <div className="py-1">
                     {allCategories.map((category) => (
@@ -141,7 +155,7 @@ export default function Navbar() {
                     ))}
                   </div>
                 </MenuItems>
-              </Menu>
+              </HeadlessMenu>
             </li>
 
             <li>
@@ -167,29 +181,47 @@ export default function Navbar() {
             ) : (
               <li>
                 <button
-                  onClick={auth.logout}
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    auth.logout();
+                  }}
                   className="hover:text-gray-500 cursor-pointer"
                 >
                   Sign Out
                 </button>
               </li>
             )}
-            <li>
-              {auth.user && (
-                <Link href="/user" className="text-gray-600">
+
+            {auth.user && (
+              <li>
+                <Link
+                  onClick={() => setIsMenuOpen(false)}
+                  href="/user"
+                  className="text-gray-600 hover:text-gray-900"
+                >
                   {userName}
                 </Link>
-              )}
-            </li>
+              </li>
+            )}
 
             <li className="flex justify-start">
               <Link
                 onClick={() => setIsMenuOpen(false)}
                 href="/cart"
+                aria-label={
+                  totalCount > 0
+                    ? `Shopping cart with ${totalCount} items`
+                    : "Shopping cart"
+                }
                 className="hover:text-gray-500 cursor-pointer"
               >
                 <div className="relative">
-                  <ShoppingCart size={20} className="text-gray-700" />
+                  <ShoppingCart
+                    size={20}
+                    aria-hidden="true"
+                    className="text-gray-700"
+                  />
                   {totalCount > 0 && (
                     <span className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
                       {totalCount}

@@ -1,15 +1,18 @@
 "use client";
-import { Button } from "../components/Button";
-import { useEffect, useState } from "react";
-import { Product } from "@/types/types";
-import { useCartContext, useCartDispatchContext } from "../CartContextProvider";
+
+import { Suspense, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { getProductsAction } from "../actions/admin/products";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { TrashIcon, ShoppingCartIcon } from "@heroicons/react/24/outline";
+import { Product } from "@/types/types";
 import { CURRENCY_SYMBOL, discountCalculation } from "@/utils/uiUtils";
+import { logger } from "@/utils/logger";
+import { getProductsByIdsAction } from "../actions/admin/products";
+import { Button } from "../components/Button";
 import { BuyAllButton } from "../components/BuyAllButton";
 import { LoadingSpinner } from "../components/LoadingSpinner";
-import { TrashIcon, ShoppingCartIcon } from "@heroicons/react/24/outline";
+import { useCartContext, useCartDispatchContext } from "../CartContextProvider";
 import {
   AlertDialogTrigger,
   AlertDialog,
@@ -22,10 +25,40 @@ import {
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
 
+function CanceledCheckoutNotice() {
+  const searchParams = useSearchParams();
+  const [dismissed, setDismissed] = useState(false);
+  const canceled = searchParams.get("canceled") === "true";
+
+  if (!canceled || dismissed) {
+    return null;
+  }
+
+  return (
+    <div
+      role="status"
+      className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+    >
+      <span>
+        Your checkout was canceled. Your items are still saved in your cart.
+      </span>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Dismiss notice"
+        className="font-semibold text-amber-800 hover:underline"
+      >
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
 export default function Cart() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const prunedRef = useRef(false);
 
   const cart = useCartContext();
   const cartDispatch = useCartDispatchContext();
@@ -37,34 +70,70 @@ export default function Cart() {
     );
   }
 
-  const { removeProductToCart, increaseProductQuantity, clearCart } =
-    cartDispatch;
+  const {
+    removeProductToCart,
+    increaseProductQuantity,
+    clearCart,
+    pruneInvalidCartItems,
+  } = cartDispatch;
+
+  const cartIdsKey = cart
+    .map((item) => item.id)
+    .sort()
+    .join(",");
 
   useEffect(() => {
-    async function getFirebaseProducts() {
-      setLoading(true);
+    if (!cartIdsKey) {
+      return;
+    }
+
+    const ids = cartIdsKey.split(",");
+    let cancelled = false;
+    async function loadCartProducts() {
+      setError(null);
       try {
-        const productsForFirebase = await getProductsAction();
-        setProducts(productsForFirebase);
+        const fetched = await getProductsByIdsAction(ids);
+        if (cancelled) return;
+        setProducts(fetched);
+
+        if (!prunedRef.current) {
+          prunedRef.current = true;
+          const validIds = new Set(fetched.map((p) => p.id));
+          const removed = pruneInvalidCartItems(validIds);
+          if (removed > 0) {
+            toast.info(
+              removed === 1
+                ? "1 unavailable item was removed from your cart."
+                : `${removed} unavailable items were removed from your cart.`,
+            );
+          }
+        }
       } catch (err) {
-        console.error(
-          "An error occurred while loading products from Firebase",
-          err,
-        );
-        setError(
-          "Unable to load products. Please refresh the page or try again later.",
-        );
+        logger.error("cart/page", "Error loading cart products", err);
+        if (!cancelled) {
+          setError(
+            "Unable to load cart products. Please refresh the page or try again later.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoadedKey(cartIdsKey);
+        }
       }
     }
 
-    getFirebaseProducts();
-  }, []);
+    loadCartProducts();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartIdsKey, pruneInvalidCartItems]);
+
+  const loading = Boolean(cartIdsKey && loadedKey !== cartIdsKey);
+  const activeProducts = cartIdsKey ? products : [];
 
   const cartProducts = cart
     .map((item) => {
-      const product = products.find((product) => product.id === item.id);
+      const product = activeProducts.find((p) => p.id === item.id);
       return product
         ? {
             ...product,
@@ -78,8 +147,11 @@ export default function Cart() {
         p !== undefined,
     );
 
+  const totalItemCount = cartProducts.reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
   const subTotal = cartProducts.reduce((sum, p) => sum + p.totalPrice, 0);
-
   const totalPayable = cartProducts.reduce((sum, product) => {
     const discountedPrice = discountCalculation(
       product.price,
@@ -87,7 +159,6 @@ export default function Cart() {
     );
     return sum + discountedPrice * product.quantity;
   }, 0);
-
   const totalDiscount = subTotal - totalPayable;
 
   if (loading) {
@@ -99,29 +170,46 @@ export default function Cart() {
   }
 
   if (error) {
-    return <div className="text-center my-12 text-red-500">{error}</div>;
+    return (
+      <div className="text-center my-12 px-4">
+        <p className="text-red-600 mb-4" role="alert">
+          {error}
+        </p>
+        <Button label="Browse Products" onClick={() => router.push("/products")} />
+      </div>
+    );
   }
+
   if (cartProducts.length === 0) {
     return (
-      <div className="text-center my-20 min-h-screen flex flex-col  items-center">
-        <ShoppingCartIcon className="w-16 h-16 mx-auto text-gray-300" />
-        <h2 className="mt-4 text-2xl font-semibold text-gray-800">
-          Your cart is currently empty
-        </h2>
-        <p className="mt-2 text-gray-500">
-          Discover our amazing products to get started.
-        </p>
-        <div className="mt-6">
-          <Button label="Start Shopping" onClick={() => router.push("/")} />
+      <div className="container mx-auto px-4 my-12 max-w-2xl">
+        <Suspense fallback={null}>
+          <CanceledCheckoutNotice />
+        </Suspense>
+        <div className="text-center my-20 flex flex-col items-center">
+          <ShoppingCartIcon className="w-16 h-16 mx-auto text-gray-300" />
+          <h2 className="mt-4 text-2xl font-semibold text-gray-800">
+            Your cart is currently empty
+          </h2>
+          <p className="mt-2 text-gray-500">
+            Discover our amazing products to get started.
+          </p>
+          <div className="mt-6">
+            <Button label="Start Shopping" onClick={() => router.push("/")} />
+          </div>
         </div>
       </div>
     );
   }
+
   return (
     <div className="bg-gray-50 min-h-screen py-8">
       <div className="container mx-auto px-4">
+        <Suspense fallback={null}>
+          <CanceledCheckoutNotice />
+        </Suspense>
         <h1 className="text-3xl font-bold text-gray-800 mb-6">
-          My Cart ({cart.length})
+          My Cart ({totalItemCount})
         </h1>
         <div className="flex flex-col lg:flex-row gap-8">
           <div className="lg:w-2/3">
@@ -146,8 +234,15 @@ export default function Cart() {
                       <h3 className="font-semibold text-gray-800">
                         {product.title}
                       </h3>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {product.stock > 0
+                          ? `${product.stock} in stock`
+                          : "Out of stock"}
+                      </p>
                       <button
+                        type="button"
                         onClick={() => removeProductToCart(product.id)}
+                        aria-label={`Remove ${product.title} from cart`}
                         className="sm:hidden mt-2 text-xs font-semibold text-red-500 hover:text-red-700"
                       >
                         Remove
@@ -159,6 +254,7 @@ export default function Cart() {
                         <button
                           type="button"
                           onClick={() => removeProductToCart(product.id)}
+                          aria-label={`Decrease quantity of ${product.title}`}
                           className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition-colors"
                         >
                           -
@@ -171,6 +267,7 @@ export default function Cart() {
                           onClick={() =>
                             increaseProductQuantity(product.id, product.stock)
                           }
+                          aria-label={`Increase quantity of ${product.title}`}
                           className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition-colors"
                         >
                           +
@@ -195,7 +292,9 @@ export default function Cart() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => removeProductToCart(product.id)}
+                      aria-label={`Remove ${product.title} from cart`}
                       className="hidden sm:block text-gray-400 hover:text-red-600 transition-colors"
                     >
                       <TrashIcon className="w-5 h-5" />
@@ -206,7 +305,10 @@ export default function Cart() {
               <div className="p-4 text-right">
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <button className="text-sm font-medium text-gray-500 hover:text-red-600">
+                    <button
+                      type="button"
+                      className="text-sm font-medium text-gray-500 hover:text-red-600"
+                    >
                       Clear Cart
                     </button>
                   </AlertDialogTrigger>
@@ -234,7 +336,7 @@ export default function Cart() {
 
           <div className="lg:w-1/3">
             <div className="bg-white rounded-lg shadow-md p-6 sticky top-24">
-              <h2 className="text-xl font-semibold mb-4  pb-4">
+              <h2 className="text-xl font-semibold mb-4 pb-4 border-b">
                 Order Summary
               </h2>
               <div className="space-y-3">

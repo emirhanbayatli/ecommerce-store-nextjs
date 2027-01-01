@@ -1,4 +1,6 @@
 import React from "react";
+import { Button as UiButton } from "./ui/button";
+import { cn } from "@/utils/uiUtils";
 
 export interface CustomButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
@@ -7,21 +9,20 @@ export interface CustomButtonProps
 
 export function Button({
   className = "",
-  onClick,
   label,
   type = "button",
-  disabled,
   ...props
 }: CustomButtonProps) {
   return (
-    <button
+    <UiButton
       type={type}
-      disabled={disabled}
-      className={`bg-blue-500 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-bold py-2 px-4 rounded text-white ${className}`}
-      onClick={onClick}
+      className={cn(
+        "bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-bold py-2 px-4 h-auto rounded text-white",
+        className,
+      )}
       {...props}
     >
       {label}
-    </button>
+    </UiButton>
   );
 }

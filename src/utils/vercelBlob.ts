@@ -1,11 +1,12 @@
 import "server-only";
 import { put } from "@vercel/blob";
 
-function getBlobReadWriteToken(): string | undefined {
-  return (
-    process.env.BLOB_READ_WRITE_TOKEN ||
-    process.env.NEXT_PUBLIC_BLOB_READ_WRITE_TOKEN
-  );
+function getBlobReadWriteToken(): string {
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (!token) {
+    throw new Error("BLOB_READ_WRITE_TOKEN environment variable is not set");
+  }
+  return token;
 }
 
 interface VercelBlobProps {
@@ -36,6 +37,20 @@ export async function vercelBlobPutAction({
   const thumbnail = formData.get("thumbnail") as File | null;
   const imageUrls: string[] = [];
   let thumbnailUrl = "";
+
+  const hasImages = images.some((img) => img && img.size > 0);
+  const hasThumbnail = Boolean(thumbnail && thumbnail.size > 0);
+  if (!hasImages && !hasThumbnail) {
+    return {
+      success: true,
+      message: "No images to upload.",
+      inputs: { ...rawData },
+      data: {
+        images: imageUrls,
+        thumbnail: thumbnailUrl,
+      },
+    };
+  }
 
   for (const image of images) {
     if (image && image.size > 0) {

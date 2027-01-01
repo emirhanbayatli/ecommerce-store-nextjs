@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,12 +13,14 @@ import {
 } from "@/app/components/ui/alert-dialog";
 import { Button } from "@/app/components/ui/button";
 import { LoadingSpinner } from "@/app/components/LoadingSpinner";
-import { toast } from "sonner";
 import {
   AdminCustomerRecord,
   getAdminCustomersAction,
   updateCustomerRoleAction,
 } from "@/app/actions/admin/usersAndOrders";
+import { logger } from "@/utils/logger";
+
+const PAGE_SIZE = 10;
 
 function getRoleStyles(role: string): string {
   if (role?.toLowerCase() === "admin" || role === "superAdmin") {
@@ -40,6 +43,7 @@ function formatJoinedDate(value: string): string {
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<AdminCustomerRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -52,7 +56,7 @@ export default function CustomersPage() {
         const customersList = await getAdminCustomersAction();
         setCustomers(customersList);
       } catch (error) {
-        console.error("Error fetching customers:", error);
+        logger.error("admin/customers", "Error fetching customers", error);
         toast.error("Failed to fetch customers.");
       } finally {
         setIsLoading(false);
@@ -92,18 +96,29 @@ export default function CustomersPage() {
       setDialogOpen(false);
       setSelectedCustomer(null);
     } catch (error) {
-      console.error("Error updating role:", error);
+      logger.error("admin/customers", "Error updating role", error);
       toast.error("Failed to update role.");
     } finally {
       setIsUpdating(false);
     }
   }
 
+  const totalPages = Math.max(1, Math.ceil(customers.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedCustomers = customers.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
   const currentRole = selectedCustomer?.role;
   const newRole = currentRole === "admin" ? "user" : "admin";
 
   if (isLoading) {
-    return <LoadingSpinner />;
+    return (
+      <div className="flex justify-center items-center py-20">
+        <LoadingSpinner />
+      </div>
+    );
   }
 
   return (
@@ -115,7 +130,7 @@ export default function CustomersPage() {
               <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
                 <p className="text-sm text-gray-500">
-                  Manage and view all registered users
+                  Manage and view all registered users ({customers.length})
                 </p>
               </div>
             </div>
@@ -137,41 +152,92 @@ export default function CustomersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((customer) => (
-                    <tr key={customer.id} className="border-t border-gray-200">
-                      <td className="px-4 py-2 text-sm text-gray-900">
-                        {customer.email}
-                      </td>
-                      <td className="px-4 py-2">
-                        <span
-                          className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${getRoleStyles(
-                            customer.role,
-                          )}`}
+                  {paginatedCustomers.length > 0 ? (
+                    paginatedCustomers.map((customer) => {
+                      const isSuperAdmin = customer.role === "superAdmin";
+                      return (
+                        <tr
+                          key={customer.id}
+                          className="border-t border-gray-200"
                         >
-                          {capitalize(customer.role)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2 text-sm text-gray-500">
-                        {formatJoinedDate(customer.createdAt)}
-                      </td>
-                      <td className="px-4 py-2 text-sm text-gray-500">
-                        {customer.uid}
-                      </td>
-                      <td className="px-4 py-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-sm font-bold text-blue-600 p-0 h-auto"
-                          onClick={() => handleOpenDialog(customer)}
-                        >
-                          Change Role
-                        </Button>
+                          <td className="px-4 py-2 text-sm text-gray-900">
+                            {customer.email}
+                          </td>
+                          <td className="px-4 py-2">
+                            <span
+                              className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${getRoleStyles(
+                                customer.role,
+                              )}`}
+                            >
+                              {capitalize(customer.role)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-500">
+                            {formatJoinedDate(customer.createdAt)}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-500">
+                            {customer.uid}
+                          </td>
+                          <td className="px-4 py-2">
+                            {isSuperAdmin ? (
+                              <span className="text-xs text-gray-400 font-medium">
+                                Protected
+                              </span>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-sm font-bold text-blue-600 p-0 h-auto"
+                                onClick={() => handleOpenDialog(customer)}
+                              >
+                                Change Role
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-4 py-6 text-center text-gray-500"
+                      >
+                        No customers found.
                       </td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between px-4 py-3 text-sm text-gray-600">
+                <span>
+                  Page {currentPage} of {totalPages}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage >= totalPages}
+                    onClick={() =>
+                      setPage((p) => Math.min(totalPages, p + 1))
+                    }
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

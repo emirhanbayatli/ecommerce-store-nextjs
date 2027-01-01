@@ -1,8 +1,6 @@
-import ItemDesc from "@/app/components/ItemDesc";
-import { showStar } from "../../../utils/uiUtils";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/utils/firebase";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   ShieldCheckIcon,
   ArrowUturnLeftIcon,
@@ -10,12 +8,57 @@ import {
   TagIcon,
   ArrowsPointingOutIcon,
 } from "@heroicons/react/24/outline";
-interface Review {
-  reviewerName: string;
-  date: string;
-  comment: string;
-  rating: number;
-  reviewerEmail?: string;
+import ItemDesc from "@/app/components/ItemDesc";
+import { AvailabilityStatus } from "@/types/types";
+import { getCachedProductById } from "@/lib/server/productsData";
+import {
+  CURRENCY,
+  discountCalculation,
+  showStar,
+} from "../../../utils/uiUtils";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ productId: string }>;
+}): Promise<Metadata> {
+  const { productId } = await params;
+  const product = await getCachedProductById(productId);
+
+  if (!product) {
+    return {
+      title: "Product Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const image = product.images[0] ?? "/error-image.png";
+  return {
+    title: product.title,
+    description: product.description.slice(0, 160),
+    alternates: {
+      canonical: `/products/${product.id}`,
+    },
+    openGraph: {
+      title: product.title,
+      description: product.description.slice(0, 160),
+      images: [{ url: image, alt: product.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: product.title,
+      description: product.description.slice(0, 160),
+      images: [image],
+    },
+  };
+}
+
+function getInitials(name: string): string {
+  const names = name.trim().split(/\s+/);
+  if (names.length > 1) {
+    return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+  }
+  return name.substring(0, 2).toUpperCase();
 }
 
 export default async function ProductDetails({
@@ -24,53 +67,65 @@ export default async function ProductDetails({
   params: Promise<{ productId: string }>;
 }) {
   const { productId } = await params;
-  const productRef = doc(db, "products", productId);
-  const docSnap = await getDoc(productRef);
-  const product = docSnap.data();
-
-  const reviews: Review[] | undefined = product?.reviews;
-  const dimensions = product?.dimensions;
-  const getInitials = (name: string) => {
-    const names = name.split(" ");
-    if (names.length > 1) {
-      return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
-    }
-    return name.substring(0, 2).toUpperCase();
-  };
+  const product = await getCachedProductById(productId);
 
   if (!product) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <h1 className="text-3xl text-gray-600 text-center mb-6">
-          Oops! Product not found.
-        </h1>
-        <Link
-          href="/products"
-          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow-md"
-        >
-          Browse Other Products
-        </Link>
-      </div>
-    );
+    notFound();
   }
 
+  const reviews = product.reviews;
+  const dimensions = product.dimensions;
+  const finalPrice = discountCalculation(
+    product.price,
+    product.discountPercentage,
+  );
+  const inStock =
+    product.stock > 0 &&
+    product.availabilityStatus !== AvailabilityStatus.OUT_OF_STOCK;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title,
+    description: product.description,
+    image: product.images,
+    sku: product.sku,
+    brand: {
+      "@type": "Brand",
+      name: product.brand || "Generic",
+    },
+    offers: {
+      "@type": "Offer",
+      priceCurrency: CURRENCY.toUpperCase(),
+      price: finalPrice,
+      availability: inStock
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      url: `/products/${product.id}`,
+    },
+  };
+
   return (
-    <main>
+    <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <div>
         <ItemDesc
-          stripePriceId={product?.stripePriceId}
+          stripePriceId={product.stripePriceId}
           id={productId}
           imgSrc={
-            Array.isArray(product.images) && product.images.length > 0
-              ? product.images
-              : ["/error-image.png"]
+            product.images.length > 0 ? product.images : ["/error-image.png"]
           }
           imgAlt={product.title}
           title={product.title}
           price={product.price}
           discount={product.discountPercentage}
           description={product.description}
-          stock={typeof product.stock === "number" ? product.stock : undefined}
+          stock={product.stock}
           availabilityStatus={product.availabilityStatus}
           minimumOrderQuantity={product.minimumOrderQuantity}
           rating={`${
@@ -85,7 +140,7 @@ export default async function ProductDetails({
         <div className="p-6 max-w-7xl mx-auto mt-10 space-y-4">
           {reviews.map((review, index) => (
             <div
-              key={index}
+              key={`${review.reviewerName}-${index}`}
               className="flex gap-4 p-5 bg-white border border-gray-200 rounded-lg"
             >
               <div className="flex-shrink-0 w-12 h-12 bg-indigo-100 text-indigo-600 font-bold rounded-full flex items-center justify-center">
@@ -198,10 +253,18 @@ export default async function ProductDetails({
                   </span>
                 </div>
               </div>
+              <div className="pt-4 border-t">
+                <Link
+                  href="/products"
+                  className="text-sm text-blue-600 hover:underline font-medium"
+                >
+                  ← Back to All Products
+                </Link>
+              </div>
             </div>
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

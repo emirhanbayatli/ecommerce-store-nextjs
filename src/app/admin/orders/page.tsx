@@ -1,19 +1,23 @@
 "use client";
-import { CURRENCY_SYMBOL } from "@/utils/uiUtils";
-import { OrderStatus } from "@/app/actions/admin/postOrderAction";
-import { Button } from "@/app/components/ui/button";
 import { useEffect, useState } from "react";
-import { LoadingSpinner } from "@/app/components/LoadingSpinner";
 import { toast } from "sonner";
+import { CURRENCY_SYMBOL } from "@/utils/uiUtils";
+import { logger } from "@/utils/logger";
+import { OrderStatus } from "@/types/types";
+import { Button } from "@/app/components/ui/button";
+import { LoadingSpinner } from "@/app/components/LoadingSpinner";
 import {
   AdminOrderRecord,
   getAdminOrdersAction,
   updateAdminOrderStatusAction,
 } from "@/app/actions/admin/usersAndOrders";
 
+const PAGE_SIZE = 10;
+
 export default function Orders() {
   const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
 
   const [selectedStatus, setSelectedStatus] = useState<{
     [orderId: string]: OrderStatus;
@@ -25,7 +29,7 @@ export default function Orders() {
         const data = await getAdminOrdersAction();
         setOrders(data);
       } catch (error) {
-        console.error("Error fetching orders:", error);
+        logger.error("admin/orders", "Error fetching orders", error);
         toast.error("Failed to fetch orders.");
       } finally {
         setLoading(false);
@@ -53,7 +57,8 @@ export default function Orders() {
       });
 
       toast.success("Order status updated successfully");
-    } catch {
+    } catch (error) {
+      logger.error("admin/orders", "Order status update failed", error);
       toast.error("Order status update failed");
     }
   }
@@ -64,6 +69,13 @@ export default function Orders() {
       [orderId]: newStatus,
     }));
   };
+
+  const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedOrders = orders.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   if (loading) {
     return (
@@ -81,7 +93,7 @@ export default function Orders() {
             <div className="flex flex-col gap-1">
               <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
               <p className="text-sm text-gray-500">
-                Manage and track all customer orders
+                Manage and track all customer orders ({orders.length})
               </p>
             </div>
           </div>
@@ -108,8 +120,8 @@ export default function Orders() {
                 </tr>
               </thead>
               <tbody>
-                {orders.length > 0 ? (
-                  orders.map((order) => {
+                {paginatedOrders.length > 0 ? (
+                  paginatedOrders.map((order) => {
                     const currentDisplayStatus =
                       selectedStatus[order.id] || order.status;
 
@@ -186,6 +198,32 @@ export default function Orders() {
               </tbody>
             </table>
           </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 text-sm text-gray-600">
+              <span>
+                Page {currentPage} of {totalPages}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,15 +1,18 @@
 "use server";
-import { vercelBlobDeleteAction } from "../../../utils/vercelDeleteAction";
-import { doc, getDoc, deleteDoc } from "firebase/firestore";
-import { db } from "../../../utils/firebase";
-import { deleteProductStripe } from "./utilsStripe";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { getAdminDb } from "@/lib/server/firebaseAdmin";
+import { PRODUCTS_CACHE_TAG } from "@/lib/server/productsData";
+import { vercelBlobDeleteAction } from "@/utils/vercelDeleteAction";
 import { requireAdmin } from "@/utils/serverAuth";
-import { revalidatePath } from "next/cache";
+import { logger } from "@/utils/logger";
+import { deleteProductStripe } from "./utilsStripe";
 
 export async function deleteProductAction(id: string) {
   try {
     await requireAdmin();
-  } catch {
+  } catch (error) {
+    logger.warn("deleteAction", "Unauthorized deleteProductAction attempt", error);
     return {
       success: false,
       message: "Unauthorized: Admin privileges required.",
@@ -17,31 +20,36 @@ export async function deleteProductAction(id: string) {
   }
 
   try {
-    const productRef = doc(db, "products", id);
-    const docSnap = await getDoc(productRef);
+    const productRef = getAdminDb().collection("products").doc(id);
+    const docSnap = await productRef.get();
 
-    if (!docSnap.exists()) {
+    if (!docSnap.exists) {
       return {
         success: false,
         message: `Product with ID ${id} was not found.`,
       };
     }
 
-    const product = docSnap.data();
-    const imageUrls: string[] = Array.isArray(product?.images)
-      ? product.images
+    const product = (docSnap.data() ?? {}) as Record<string, unknown>;
+    const imageUrls: string[] = Array.isArray(product.images)
+      ? product.images.filter((v): v is string => typeof v === "string")
       : [];
     const thumbnailUrl: string =
-      typeof product?.thumbnail === "string" ? product.thumbnail : "";
+      typeof product.thumbnail === "string" ? product.thumbnail : "";
 
-    if (product?.stripeProductId) {
-      await deleteProductStripe(product.stripeProductId, product.stripePriceId);
+    if (typeof product.stripeProductId === "string" && product.stripeProductId) {
+      await deleteProductStripe(
+        product.stripeProductId,
+        typeof product.stripePriceId === "string"
+          ? product.stripePriceId
+          : undefined,
+      );
     }
 
-    await deleteDoc(productRef);
+    await productRef.delete();
 
     for (const imageUrl of imageUrls) {
-      if (typeof imageUrl === "string" && imageUrl.startsWith("http")) {
+      if (imageUrl.startsWith("http")) {
         await vercelBlobDeleteAction(imageUrl);
       }
     }
@@ -50,8 +58,10 @@ export async function deleteProductAction(id: string) {
       await vercelBlobDeleteAction(thumbnailUrl);
     }
 
+    revalidateTag(PRODUCTS_CACHE_TAG, { expire: 0 });
     revalidatePath("/");
     revalidatePath("/products");
+    revalidatePath(`/products/${id}`);
     revalidatePath("/admin/products");
 
     return {
@@ -59,7 +69,7 @@ export async function deleteProductAction(id: string) {
       message: `Product with ID ${id} was deleted successfully.`,
     };
   } catch (error) {
-    console.error("Failed to delete product:", id, error);
+    logger.error("deleteAction", `Failed to delete product ${id}`, error);
     return { success: false, message: "Failed to delete product." };
   }
 }

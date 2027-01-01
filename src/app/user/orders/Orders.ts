@@ -1,8 +1,9 @@
 "use server";
+
 import { OrderProps } from "@/types/types";
-import { db } from "@/utils/firebase";
+import { getAdminDb } from "@/lib/server/firebaseAdmin";
 import { getSessionUser } from "@/utils/serverAuth";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { logger } from "@/utils/logger";
 
 export default async function getOrders(): Promise<OrderProps[]> {
   const sessionUser = await getSessionUser();
@@ -11,30 +12,32 @@ export default async function getOrders(): Promise<OrderProps[]> {
   }
 
   try {
-    const ordersQuery = query(
-      collection(db, "orders"),
-      where("userId", "==", sessionUser.uid),
-    );
-    const querySnapshot = await getDocs(ordersQuery);
+    const snapshot = await getAdminDb()
+      .collection("orders")
+      .where("userId", "==", sessionUser.uid)
+      .get();
 
-    const data: OrderProps[] = querySnapshot.docs.map((docSnap) => {
-      const docData = docSnap.data();
+    return snapshot.docs
+      .map((docSnap) => {
+        const docData = docSnap.data();
+        const createdAtValue = docData.createdAt;
+        const createdAt =
+          createdAtValue && typeof createdAtValue.toDate === "function"
+            ? createdAtValue.toDate()
+            : new Date(createdAtValue ?? Date.now());
 
-      return {
-        id: docSnap.id,
-        userName: docData.userName ?? "Customer",
-        userId: docData.userId,
-        totalAmount: Number(docData.totalAmount ?? 0),
-        status: docData.status ?? "Pending",
-        createdAt: docData.createdAt?.toDate
-          ? docData.createdAt.toDate()
-          : new Date(docData.createdAt ?? Date.now()),
-      };
-    });
-
-    return data;
+        return {
+          id: docSnap.id,
+          userName: String(docData.userName ?? "Customer"),
+          userId: String(docData.userId ?? ""),
+          totalAmount: Number(docData.totalAmount ?? 0),
+          status: String(docData.status ?? "Pending"),
+          createdAt,
+        };
+      })
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   } catch (error) {
-    console.warn("Error fetching orders:", error);
+    logger.warn("user/orders", "Error fetching orders for user", error);
     return [];
   }
 }

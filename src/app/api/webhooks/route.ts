@@ -1,13 +1,13 @@
-import {
-  hasProcessedStripeSession,
-  updateStockAction,
-  saveOrderToFirestore,
-  sendConfirmationEmail,
-  OrderStatus as orderStatus,
-} from "@/app/actions/admin/postOrderAction";
-import { stripe } from "@/utils/stripe";
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import Stripe from "stripe";
+import {
+  processCompletedCheckoutSession,
+  sendConfirmationEmail,
+} from "@/app/actions/admin/postOrderAction";
+import { PRODUCTS_CACHE_TAG } from "@/lib/server/productsData";
+import { stripe } from "@/utils/stripe";
+import { logger } from "@/utils/logger";
 
 function escapeHtml(input: string | null | undefined): string {
   if (!input) return "";
@@ -21,17 +21,16 @@ function escapeHtml(input: string | null | undefined): string {
 
 export const POST = async (req: NextRequest) => {
   const body = await req.text();
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-  const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!STRIPE_WEBHOOK_SECRET) {
-    console.warn("STRIPE_WEBHOOK_SECRET is not set");
+  if (!webhookSecret) {
+    logger.warn("webhooks", "STRIPE_WEBHOOK_SECRET is not set");
     return new Response("Internal Server error", { status: 500 });
   }
 
   const signature = req.headers.get("stripe-signature");
   if (!signature) {
-    console.warn("Stripe signature is missing");
+    logger.warn("webhooks", "Stripe signature header is missing");
     return new Response("Bad Request", { status: 400 });
   }
 
@@ -40,65 +39,33 @@ export const POST = async (req: NextRequest) => {
     event = await stripe.webhooks.constructEventAsync(
       body,
       signature,
-      STRIPE_WEBHOOK_SECRET,
+      webhookSecret,
     );
   } catch (err) {
-    console.error("Error constructing Stripe event:", err);
+    logger.error("webhooks", "Error constructing Stripe event", err);
     return new Response("Bad Request", { status: 400 });
   }
 
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-
-      // Idempotency check: prevent duplicate stock decrements & duplicate orders on webhook retries
-      if (await hasProcessedStripeSession(session.id)) {
-        return new Response("Event already processed", { status: 200 });
-      }
-
       const lineItems = await stripe.checkout.sessions.listLineItems(
         session.id,
       );
 
-      const resolvedProductIds = new Map<string, string>();
-      for (const item of lineItems.data) {
-        if (item.price?.id && item.quantity) {
-          const matchedId = await updateStockAction(
-            item.price.id,
-            item.quantity,
-          );
-          if (matchedId) {
-            resolvedProductIds.set(item.price.id, matchedId);
-          }
-        }
-      }
-
-      const userId = session.metadata?.userId || "guest";
-      const userName = session.customer_details?.name || "Customer";
-
+      let result: { alreadyProcessed: boolean; orderId: string };
       try {
-        await saveOrderToFirestore({
-          stripeSessionId: session.id,
-          userName,
-          userId,
-          items: lineItems.data.map((item) => {
-            const priceId = item.price?.id ?? "unknown";
-            return {
-              productId: resolvedProductIds.get(priceId) ?? item.id,
-              name: item.description ?? "Product",
-              stripePriceId: priceId,
-              quantity: item.quantity ?? 0,
-              price:
-                item.amount_total !== undefined ? item.amount_total / 100 : 0,
-            };
-          }),
-          totalAmount: (session.amount_total ?? 0) / 100,
-          status: orderStatus.Paid,
-        });
+        result = await processCompletedCheckoutSession(session, lineItems.data);
       } catch (err) {
-        console.error("Error saving order to Firestore:", err);
-        return new Response("Failed to save order", { status: 500 });
+        logger.error("webhooks", "Atomic order transaction failed", err);
+        return new Response("Failed to process order", { status: 500 });
       }
+
+      if (result.alreadyProcessed) {
+        return new Response("Event already processed", { status: 200 });
+      }
+
+      revalidateTag(PRODUCTS_CACHE_TAG, { expire: 0 });
 
       try {
         if (session.customer_details?.email) {
@@ -154,18 +121,22 @@ export const POST = async (req: NextRequest) => {
           );
         }
       } catch (err) {
-        console.warn("Error sending confirmation email:", err);
+        logger.warn("webhooks", "Error sending confirmation email", err);
       }
 
       break;
     }
     case "checkout.session.expired": {
       const expiredSession = event.data.object as Stripe.Checkout.Session;
-      console.log("Checkout session expired:", expiredSession.id);
+      logger.info("webhooks", "Checkout session expired", {
+        sessionId: expiredSession.id,
+      });
       break;
     }
     default: {
-      console.info(`Unhandled Stripe event type ignored: ${event.type}`);
+      logger.info("webhooks", "Unhandled Stripe event type ignored", {
+        type: event.type,
+      });
       return new Response("Unhandled event ignored", { status: 200 });
     }
   }

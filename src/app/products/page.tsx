@@ -1,24 +1,36 @@
 import Link from "next/link";
-import { Product } from "../../types/types";
-import { getProductsAction } from "../actions/admin/products";
+import type { Metadata } from "next";
+import { Product } from "@/types/types";
+import { getCachedProducts } from "@/lib/server/productsData";
 import ProductCard from "../components/ProductCard";
 
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "All Products",
+  description:
+    "Browse our full catalog of electronics, laptops, smartphones, and smart devices.",
+  alternates: {
+    canonical: "/products",
+  },
+};
 
 export default async function Products() {
-  let products: Product[] | null = null;
-  try {
-    products = await getProductsAction();
-  } catch (error) {
-    console.error("Failed loading products:", error);
-  }
+  const products = await getCachedProducts();
 
-  if (!products) {
+  if (products.length === 0) {
     return (
-      <div>
-        <h1 className="text-3xl text-gray-600 text-center min-h-screen flex items-center justify-center">
-          Something went wrong!
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
+        <h1 className="text-2xl font-bold text-gray-800 mb-2">
+          No products available yet
         </h1>
+        <p className="text-gray-500 mb-6">
+          Check back soon for new arrivals.
+        </p>
+        <Link
+          href="/"
+          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+        >
+          Back to Home
+        </Link>
       </div>
     );
   }

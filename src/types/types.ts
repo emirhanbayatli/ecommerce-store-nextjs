@@ -128,3 +128,28 @@ export interface OrderProps {
   status: string;
   createdAt: Date;
 }
+
+export enum OrderStatus {
+  Pending = "Pending",
+  Paid = "Paid",
+  Shipped = "Shipped",
+  Delivered = "Delivered",
+  Canceled = "Canceled",
+}
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  stripePriceId: string;
+  quantity: number;
+  price: number;
+}
+
+export interface ShippingAddress {
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+}
