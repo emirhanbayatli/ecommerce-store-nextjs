@@ -1,7 +1,9 @@
 "use server";
 
 import { CURRENCY, discountCalculation } from "@/utils/uiUtils";
-import Stripe from "stripe";
+import { stripe } from "@/utils/stripe";
+import { requireAdmin } from "@/utils/serverAuth";
+import { logger } from "@/utils/logger";
 
 interface StripeProductInput {
   data: {
@@ -11,17 +13,28 @@ interface StripeProductInput {
     discountPercentage: number;
   };
 }
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+export async function toUnitAmountCents(
+  price: number,
+  discountPercentage: number,
+): Promise<number> {
+  const discounted = discountCalculation(price, discountPercentage);
+  return Math.max(0, Math.round(discounted * 100));
+}
+
 export async function addProductStripe(result: StripeProductInput) {
+  await requireAdmin();
+  const unitAmount = await toUnitAmountCents(
+    result.data.price,
+    result.data.discountPercentage,
+  );
   const product = await stripe.products.create({
     name: result.data.title,
     description: result.data.description,
   });
   const price = await stripe.prices.create({
     currency: CURRENCY,
-    unit_amount:
-      discountCalculation(result.data.price, result.data.discountPercentage) *
-      100,
+    unit_amount: unitAmount,
     product: product.id,
   });
   return { stripeProductId: product.id, stripePriceId: price.id };
@@ -31,47 +44,85 @@ export async function updateProductStripe(
   stripeProductId: string,
   stripePriceId: string,
   result: StripeProductInput,
+  previousUnitAmountCents?: number,
 ) {
+  await requireAdmin();
   try {
-    const updatedProduct = await stripe.products.update(stripeProductId, {
-      name: result.data.title,
-      description: result.data.description,
-    });
+    let targetProductId = stripeProductId;
 
-    await stripe.prices.update(stripePriceId, {
-      active: false,
-    });
+    if (targetProductId) {
+      const updatedProduct = await stripe.products.update(targetProductId, {
+        name: result.data.title,
+        description: result.data.description,
+      });
+      targetProductId = updatedProduct.id;
+    } else {
+      const createdProduct = await stripe.products.create({
+        name: result.data.title,
+        description: result.data.description,
+      });
+      targetProductId = createdProduct.id;
+    }
+
+    const newUnitAmount = await toUnitAmountCents(
+      result.data.price,
+      result.data.discountPercentage,
+    );
+
+    const shouldCreateNewPrice =
+      !stripePriceId ||
+      previousUnitAmountCents === undefined ||
+      newUnitAmount !== previousUnitAmountCents;
+
+    if (!shouldCreateNewPrice) {
+      return {
+        success: true,
+        newPriceId: stripePriceId,
+        updatedProductId: targetProductId,
+      };
+    }
+
+    if (stripePriceId) {
+      await stripe.prices.update(stripePriceId, {
+        active: false,
+      });
+    }
 
     const newPrice = await stripe.prices.create({
       currency: CURRENCY,
-      unit_amount:
-        discountCalculation(result.data.price, result.data.discountPercentage) *
-        100,
-      product: updatedProduct.id,
+      unit_amount: newUnitAmount,
+      product: targetProductId,
     });
 
     return {
       success: true,
       newPriceId: newPrice.id,
-      updatedProductId: updatedProduct.id,
+      updatedProductId: targetProductId,
     };
   } catch (error) {
-    console.error(error);
+    logger.error("utilsStripe", "Failed updating Stripe product/price", error);
     return { success: false };
   }
 }
 
 export async function deleteProductStripe(
   stripeProductId: string,
-  stripePriceId: string,
+  stripePriceId?: string,
 ) {
+  await requireAdmin();
   try {
-    await stripe.prices.update(stripePriceId, { active: false });
-    const archivedProduct = await stripe.products.update(stripeProductId, {
+    if (stripePriceId) {
+      await stripe.prices.update(stripePriceId, { active: false });
+    }
+    return await stripe.products.update(stripeProductId, {
       active: false,
     });
-    return archivedProduct;
   } catch (error) {
-    console.error(error);
+    logger.error(
+      "utilsStripe",
+      `Failed archiving Stripe product ${stripeProductId}`,
+      error,
+    );
+    return undefined;
   }
 }

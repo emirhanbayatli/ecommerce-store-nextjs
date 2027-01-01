@@ -1,15 +1,19 @@
 import Link from "next/link";
-import { getProductsAction } from "../actions/admin/products";
 import FeaturedProductCard from "./FeaturedProductCard";
 import ProductCard from "./ProductCard";
+import { Product } from "@/types/types";
 
-export default async function FeaturedArea() {
-  const products = await getProductsAction();
+interface FeaturedAreaProps {
+  products: Product[];
+}
+
+export default function FeaturedArea({ products }: FeaturedAreaProps) {
   const featuredProducts = products.filter((product) =>
     product.status?.includes("Featured"),
   );
+
   return (
-    <main>
+    <section>
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-6">
         {featuredProducts.slice(0, 3).map((product, index) => {
           if (index === 2) {
@@ -20,7 +24,7 @@ export default async function FeaturedArea() {
                 href={`/products/${product.id}`}
               >
                 <FeaturedProductCard
-                  imageUrl={product.images[0]}
+                  imageUrl={product.images[0] ?? "/error-image.png"}
                   imageAlt={product.title}
                   title={product.title}
                   description={product.description}
@@ -35,20 +39,22 @@ export default async function FeaturedArea() {
           }
 
           return (
-            <Link
+            <ProductCard
               key={product.id}
-              className="contents"
-              href={`/products/${product.id}`}
-            >
-              <ProductCard
-                imageUrl={product.images[0]}
-                altText={product.title}
-                title={product.title}
-                description={product.description}
-                price={product.price.toString()}
-                discount={product.discountPercentage}
-              />
-            </Link>
+              id={product.id}
+              imageUrl={product.images[0] ?? "/error-image.png"}
+              altText={product.title}
+              title={product.title}
+              description={product.description}
+              price={product.price.toString()}
+              discount={product.discountPercentage}
+              stock={product.stock}
+              rating={product.rating}
+              category={product.category}
+              stripePriceId={product.stripePriceId}
+              availabilityStatus={product.availabilityStatus}
+              minimumOrderQuantity={product.minimumOrderQuantity}
+            />
           );
         })}
 
@@ -61,7 +67,7 @@ export default async function FeaturedArea() {
                 href={`/products/${product.id}`}
               >
                 <FeaturedProductCard
-                  imageUrl={product.images[0]}
+                  imageUrl={product.images[0] ?? "/error-image.png"}
                   imageAlt={product.title}
                   title={product.title}
                   description={product.description}
@@ -76,23 +82,25 @@ export default async function FeaturedArea() {
           }
 
           return (
-            <Link
+            <ProductCard
               key={product.id}
-              className="contents"
-              href={`/products/${product.id}`}
-            >
-              <ProductCard
-                imageUrl={product.images[0]}
-                altText={product.title}
-                title={product.title}
-                description={product.description}
-                price={product.price.toString()}
-                discount={product.discountPercentage}
-              />
-            </Link>
+              id={product.id}
+              imageUrl={product.images[0] ?? "/error-image.png"}
+              altText={product.title}
+              title={product.title}
+              description={product.description}
+              price={product.price.toString()}
+              discount={product.discountPercentage}
+              stock={product.stock}
+              rating={product.rating}
+              category={product.category}
+              stripePriceId={product.stripePriceId}
+              availabilityStatus={product.availabilityStatus}
+              minimumOrderQuantity={product.minimumOrderQuantity}
+            />
           );
         })}
       </div>
-    </main>
+    </section>
   );
 }

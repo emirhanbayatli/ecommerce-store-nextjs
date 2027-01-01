@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { logger } from "./logger";
 
 export function showStar(n: number) {
   if (n < 0 || n > 5) {
@@ -10,9 +11,11 @@ export function showStar(n: number) {
   const empty = "☆".repeat(5 - full - (half ? 1 : 0));
   return "★".repeat(full) + half + empty;
 }
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
 export function discountCalculation(
   price: number,
   discountPercentage: number,
@@ -66,3 +69,25 @@ export function getErrorMessageFromCode(code: string): string {
 
 export const CURRENCY = "usd";
 export const CURRENCY_SYMBOL = "$";
+
+export function toCategorySlug(category: string): string {
+  return category.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+export function matchesCategorySlug(
+  routeSlug: string,
+  productCategory: string,
+): boolean {
+  if (!routeSlug || !productCategory) return false;
+  let decoded = routeSlug;
+  try {
+    decoded = decodeURIComponent(routeSlug);
+  } catch (error) {
+    logger.warn(
+      "uiUtils",
+      `Failed to decode category slug "${routeSlug}"`,
+      error,
+    );
+  }
+  return toCategorySlug(decoded) === toCategorySlug(productCategory);
+}

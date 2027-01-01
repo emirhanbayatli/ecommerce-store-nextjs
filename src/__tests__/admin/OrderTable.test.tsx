@@ -1,17 +1,16 @@
 import { render, screen } from "@testing-library/react";
-
 import "@testing-library/jest-dom";
 import OrderTable from "@/app/components/OrderTable";
 import { OrderProps } from "@/types/types";
 
-const mockOrders = [
+const mockOrders: OrderProps[] = [
   {
     id: "ORD-001",
     userName: "John Doe",
     userId: "test2",
     createdAt: new Date("2024-01-15"),
     totalAmount: 150,
-    status: "Pending",
+    status: "Delivered",
   },
   {
     id: "ORD-002",
@@ -21,7 +20,7 @@ const mockOrders = [
     totalAmount: 200.5,
     status: "Pending",
   },
-] as OrderProps[];
+];
 
 describe("OrderTable Component Tests", () => {
   test("renders table headers correctly", () => {
@@ -53,7 +52,7 @@ describe("OrderTable Component Tests", () => {
     expect(screen.getByText("Test User")).toBeInTheDocument();
 
     expect(screen.getByText("Delivered")).toBeInTheDocument();
-    expect(screen.getByText("Processing")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
 
     const date1 = new Date("2024-01-15").toLocaleDateString();
     expect(screen.getByText(date1)).toBeInTheDocument();

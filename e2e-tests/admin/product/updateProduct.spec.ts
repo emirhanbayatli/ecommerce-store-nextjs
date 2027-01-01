@@ -1,15 +1,18 @@
 import { test, expect } from "@playwright/test";
-
-const adminEmail = "emirhan.bayatli99@icloud.com";
-const adminPassword = "12345678";
+import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "../../helpers/credentials";
 
 test("Admin should successfully update a dummy product", async ({ page }) => {
+  test.skip(
+    !E2E_ADMIN_EMAIL || !E2E_ADMIN_PASSWORD,
+    "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in environment variables to run admin E2E tests.",
+  );
+
   const randomId = Date.now();
   const mockTitle = `Dummy product ${randomId}`;
   const mockDesc = `Welcome dummy productWelcome dummy productWelcome dummy product${randomId}`;
-  await page.goto("http://localhost:3000/admin");
-  await page.getByTestId("email-input").fill(adminEmail);
-  await page.getByTestId("password-input").fill(adminPassword);
+  await page.goto("/admin");
+  await page.getByTestId("email-input").fill(E2E_ADMIN_EMAIL);
+  await page.getByTestId("password-input").fill(E2E_ADMIN_PASSWORD);
   await page.getByTestId("submit-button").click();
   await expect(
     page.getByRole("heading", { name: "Welcome to the Admin Dashboard" }),
@@ -21,9 +24,7 @@ test("Admin should successfully update a dummy product", async ({ page }) => {
   await page.getByRole("textbox", { name: "Description" }).fill(mockDesc);
 
   await page.getByRole("spinbutton", { name: "Price" }).fill("100");
-
   await page.getByRole("spinbutton", { name: "Discount Percentage" }).fill("9");
-
   await page.getByRole("spinbutton", { name: "Stock" }).fill("100");
 
   await page.getByText("Standard").click();

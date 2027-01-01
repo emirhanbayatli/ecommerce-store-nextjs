@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { OrderProps } from "@/types/types";
 import { CURRENCY_SYMBOL } from "@/utils/uiUtils";
 
@@ -7,52 +8,63 @@ interface OrderTableProps {
 
 export default function OrderTable({ orders }: OrderTableProps) {
   return (
-    <div className="px-10 py-5 flex justify-center">
-      <div className="flex flex-col max-w-[960px] w-full">
-        <h1 className="text-2xl font-bold mb-4">My Orders</h1>
-        <div className="overflow-x-auto px-4 py-3">
-          <table className="min-w-full border border-gray-200 rounded-lg overflow-hidden">
-            <thead className="bg-white">
+    <div className="px-4 sm:px-10 py-8 flex justify-center min-h-[70vh]">
+      <div className="flex flex-col max-w-5xl w-full">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-50 mb-6">
+          My Orders
+        </h1>
+        <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+          <table className="min-w-full">
+            <thead className="bg-gray-50 dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800">
               <tr>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900">
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100">
                   Order Number
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900">
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100">
                   Customer
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900">
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100">
                   Order Date
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900">
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100">
                   Total Amount
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900">
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100">
                   Status
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900">
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-200 dark:divide-zinc-800">
               {orders.length > 0 ? (
                 orders.map((order) => (
-                  <tr key={order.id} className="border-t border-gray-200">
-                    <td className="px-4 py-2 text-sm">{order.id}</td>
-                    <td className="px-4 py-2 text-sm">{order.userName}</td>
-                    <td className="px-4 py-2 text-sm text-gray-500">
+                  <tr key={order.id}>
+                    <td className="px-4 py-3 text-sm font-mono text-gray-900 dark:text-zinc-100">
+                      {order.id}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700 dark:text-zinc-300">
+                      {order.userName}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-500 dark:text-zinc-400">
                       {order.createdAt.toLocaleDateString()}
                     </td>
-                    <td className="px-4 py-2 text-sm">
+                    <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-zinc-100">
                       {order.totalAmount + CURRENCY_SYMBOL}
                     </td>
-                    <td className="px-4 py-2">
-                      <button className="w-full h-8 rounded-lg bg-gray-200 text-gray-900 text-sm font-medium">
+                    <td className="px-4 py-3">
+                      <span className="inline-flex items-center justify-center px-3 h-7 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-zinc-100 text-xs font-semibold">
                         {order.status}
-                      </button>
+                      </span>
                     </td>
-                    <td className="px-4 py-2 text-sm text-blue-600 cursor-pointer">
-                      View Details
+                    <td className="px-4 py-3 text-sm">
+                      <Link
+                        href={`/user/orders/${order.id}`}
+                        className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                      >
+                        View Details
+                      </Link>
                     </td>
                   </tr>
                 ))
@@ -60,7 +72,7 @@ export default function OrderTable({ orders }: OrderTableProps) {
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-4 py-4 text-center text-gray-500"
+                    className="px-4 py-8 text-center text-gray-500 dark:text-zinc-400"
                   >
                     No orders found.
                   </td>

@@ -1,24 +1,23 @@
 import Link from "next/link";
-import FuzzyText from "./components/FuzzyText";
 
 export default function NotFoundPage() {
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
-      <FuzzyText
-        baseIntensity={0.1}
-        enableHover={false}
-        fontSize={48}
-        fontWeight="bold"
-        color="black"
-      >
-        404 - Page Not Found
-      </FuzzyText>
+    <div className="flex flex-col items-center justify-center min-h-[75vh] px-4 bg-gray-50 dark:bg-zinc-950 text-center">
+      <p className="text-7xl font-extrabold text-indigo-600 dark:text-indigo-400">
+        404
+      </p>
+      <h1 className="mt-4 text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-50">
+        Page Not Found
+      </h1>
+      <p className="mt-2 max-w-md text-sm text-gray-500 dark:text-zinc-400">
+        The page you are looking for might have been moved or no longer exists.
+      </p>
       <Link
-        href={"/"}
-        className="p-3 mt-8 bg-gray-400 hover:bg-gray-600 text-white rounded"
+        href="/"
+        className="mt-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors"
       >
-        Go Home Page{" "}
+        Go Home Page
       </Link>
-    </main>
+    </div>
   );
 }

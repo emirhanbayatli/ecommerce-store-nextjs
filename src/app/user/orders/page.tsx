@@ -7,33 +7,47 @@ import { OrderProps } from "@/types/types";
 import OrderTable from "@/app/components/OrderTable";
 
 export default function OrdersPage() {
-  const { user } = useAuthContext();
-  const [orders, setOrders] = useState<OrderProps[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user, loading: authLoading } = useAuthContext();
+  const [resolvedOrders, setResolvedOrders] = useState<{
+    uid: string;
+    items: OrderProps[];
+  } | null>(null);
 
   useEffect(() => {
-    if (!user) return;
+    const uid = user?.id;
+    if (authLoading || !uid) return;
 
+    let cancelled = false;
     const fetchOrders = async () => {
       try {
-        const allOrders = await getOrders();
-        const userOrders = allOrders.filter(
-          (order) => order.userId === user.id,
-        );
-        setOrders(userOrders);
+        const userOrders = await getOrders();
+        if (!cancelled) {
+          setResolvedOrders({ uid, items: userOrders });
+        }
       } catch (error) {
         console.warn("Error fetching orders:", error);
-      } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setResolvedOrders({ uid, items: [] });
+        }
       }
     };
 
     fetchOrders();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, authLoading]);
 
-  if (loading) {
+  const isFetchingForCurrentUser = Boolean(
+    user?.id && resolvedOrders?.uid !== user.id,
+  );
+
+  if (authLoading || isFetchingForCurrentUser) {
     return <LoadingSpinner />;
   }
+
+  const orders =
+    user?.id && resolvedOrders?.uid === user.id ? resolvedOrders.items : [];
 
   return <OrderTable orders={orders} />;
 }
