@@ -16,7 +16,7 @@ interface VercelBlobProps {
 }
 
 const MAX_ALLOWED_IMAGE_SIZE = 4.5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = [".jpeg", ".jpg", ".webp"];
+const ALLOWED_IMAGE_TYPES = [".png", ".jpeg", ".jpg", ".webp"];
 
 function hasAllowedExtension(fileName: string): boolean {
   const lower = fileName.toLowerCase();
@@ -24,7 +24,7 @@ function hasAllowedExtension(fileName: string): boolean {
 }
 
 function getExtension(file: File): string {
-  const match = file.name.match(/\.(jpeg|jpg|webp)$/i);
+  const match = file.name.match(/\.(png|jpeg|jpg|webp)$/i);
   return match ? match[1].toLowerCase() : "jpg";
 }
 
@@ -60,7 +60,7 @@ export async function vercelBlobPutAction({
           message: "Please upload valid product images.",
           inputs: { ...rawData },
           errors: {
-            images: ["Allowed image formats: .jpeg, .jpg, .webp."],
+            images: ["Allowed image formats: .png, .jpeg, .jpg, .webp."],
           },
         };
       }
@@ -84,7 +84,7 @@ export async function vercelBlobPutAction({
         message: "Please upload a valid product thumbnail.",
         inputs: { ...rawData },
         errors: {
-          thumbnail: ["Allowed thumbnail formats: .jpeg, .jpg, .webp."],
+          thumbnail: ["Allowed thumbnail formats: .png, .jpeg, .jpg, .webp."],
         },
       };
     }
