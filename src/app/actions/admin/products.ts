@@ -15,6 +15,7 @@ import { vercelBlobPutAction } from "@/utils/vercelBlob";
 import { vercelBlobDeleteAction } from "@/utils/vercelDeleteAction";
 import { requireAdmin } from "@/utils/serverAuth";
 import { logger } from "@/utils/logger";
+import { notifyStockAlertsForProduct } from "@/lib/server/stockAlerts";
 import {
   addProductStripe,
   deleteProductStripe,
@@ -310,6 +311,7 @@ export async function editProductAction(
   }
 
   const existingData = (productSnap.data() ?? {}) as Record<string, unknown>;
+  const previousStock = Number(existingData.stock ?? 0);
   const existingImages: string[] = Array.isArray(existingData.images)
     ? existingData.images.filter((v): v is string => typeof v === "string")
     : [];
@@ -438,6 +440,18 @@ export async function editProductAction(
     revalidatePath("/products");
     revalidatePath(`/products/${productId}`);
     revalidatePath("/admin/products");
+
+    if (previousStock <= 0 && result.data.stock > 0) {
+      try {
+        await notifyStockAlertsForProduct(productId, result.data.title);
+      } catch (alertError) {
+        logger.warn(
+          "products",
+          `Product ${productId} restocked, but stock alerts failed`,
+          alertError,
+        );
+      }
+    }
 
     return {
       success: true,
