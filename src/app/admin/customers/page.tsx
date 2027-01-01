@@ -123,32 +123,39 @@ export default function CustomersPage() {
 
   return (
     <div>
-      <div className="min-h-screen flex flex-col bg-white font-inter overflow-x-hidden">
-        <div className="flex-1 px-4 sm:px-10 py-5 flex justify-center">
-          <div className="flex flex-col max-w-4xl w-full">
-            <div className="flex flex-col sm:flex-row justify-between gap-3 p-4">
+      <div className="min-h-screen flex flex-col bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 font-inter overflow-x-hidden">
+        <div className="flex-1 px-4 sm:px-8 py-6 flex justify-center">
+          <div className="flex flex-col max-w-5xl w-full">
+            <div className="flex flex-col sm:flex-row justify-between gap-3 p-2">
               <div className="flex flex-col gap-1">
-                <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
-                <p className="text-sm text-gray-500">
+                <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-50">
+                  Customers
+                </h1>
+                <p className="text-sm text-gray-500 dark:text-zinc-400">
                   Manage and view all registered users ({customers.length})
                 </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto px-4 py-3">
-              <table className="min-w-full border border-gray-200 rounded-lg overflow-hidden">
-                <thead className="bg-white">
+            <div className="overflow-x-auto px-2 py-4">
+              <table className="min-w-full border border-gray-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+                <thead className="bg-gray-50 dark:bg-zinc-950">
                   <tr>
-                    {["Email", "Role", "Joined Date", "User ID", "Actions"].map(
-                      (col) => (
-                        <th
-                          key={col}
-                          className="px-4 py-3 text-left text-sm font-medium text-gray-900"
-                        >
-                          {col}
-                        </th>
-                      ),
-                    )}
+                    {[
+                      "Name",
+                      "Email",
+                      "Phone",
+                      "Role",
+                      "Joined Date",
+                      "Actions",
+                    ].map((col) => (
+                      <th
+                        key={col}
+                        className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100"
+                      >
+                        {col}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -158,12 +165,18 @@ export default function CustomersPage() {
                       return (
                         <tr
                           key={customer.id}
-                          className="border-t border-gray-200"
+                          className="border-t border-gray-200 dark:border-zinc-800"
                         >
-                          <td className="px-4 py-2 text-sm text-gray-900">
+                          <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-zinc-100">
+                            {customer.fullName || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-700 dark:text-zinc-300">
                             {customer.email}
                           </td>
-                          <td className="px-4 py-2">
+                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-zinc-400">
+                            {customer.phone || "—"}
+                          </td>
+                          <td className="px-4 py-3">
                             <span
                               className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${getRoleStyles(
                                 customer.role,
@@ -172,22 +185,19 @@ export default function CustomersPage() {
                               {capitalize(customer.role)}
                             </span>
                           </td>
-                          <td className="px-4 py-2 text-sm text-gray-500">
+                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-zinc-400">
                             {formatJoinedDate(customer.createdAt)}
                           </td>
-                          <td className="px-4 py-2 text-sm text-gray-500">
-                            {customer.uid}
-                          </td>
-                          <td className="px-4 py-2">
+                          <td className="px-4 py-3">
                             {isSuperAdmin ? (
-                              <span className="text-xs text-gray-400 font-medium">
+                              <span className="text-xs text-gray-400 dark:text-zinc-500 font-medium">
                                 Protected
                               </span>
                             ) : (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="text-sm font-bold text-blue-600 p-0 h-auto"
+                                className="text-sm font-bold text-indigo-600 dark:text-indigo-400 p-0 h-auto"
                                 onClick={() => handleOpenDialog(customer)}
                               >
                                 Change Role
@@ -200,8 +210,8 @@ export default function CustomersPage() {
                   ) : (
                     <tr>
                       <td
-                        colSpan={5}
-                        className="px-4 py-6 text-center text-gray-500"
+                        colSpan={6}
+                        className="px-4 py-6 text-center text-gray-500 dark:text-zinc-400"
                       >
                         No customers found.
                       </td>

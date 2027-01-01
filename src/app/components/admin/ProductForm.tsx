@@ -27,8 +27,8 @@ interface ProductFormProps {
 }
 
 const inputClass =
-  "my-1 mx-0.5 rounded-md border border-gray-300 bg-white p-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all";
-const errorTextClass = "text-red-600 text-sm mt-1";
+  "my-1 mx-0.5 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5 text-gray-900 dark:text-zinc-100 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all";
+const errorTextClass = "text-red-600 dark:text-red-400 text-sm mt-1";
 
 export function ProductForm({
   mode,
@@ -155,7 +155,7 @@ export function ProductForm({
     <Form
       noValidate
       action={formAction}
-      className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-4 md:p-8 rounded-xl shadow-md"
+      className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white dark:bg-zinc-900 p-4 md:p-8 rounded-xl shadow-md"
     >
       {isEdit && (
         <>
@@ -173,15 +173,15 @@ export function ProductForm({
 
           <div className="flex flex-col col-span-2">
             <span className="font-bold mb-1">ID</span>
-            <p className={`${inputClass} bg-gray-50`}>{productId}</p>
+            <p className={`${inputClass} bg-gray-50 dark:bg-zinc-950`}>{productId}</p>
             <span className="font-bold mb-1">Stripe Product ID</span>
-            <p className={`${inputClass} bg-gray-50`}>
+            <p className={`${inputClass} bg-gray-50 dark:bg-zinc-950`}>
               {product?.stripeProductId
                 ? product.stripeProductId
                 : "Not available"}
             </p>
             <span className="font-bold mb-1">Stripe Price ID</span>
-            <p className={`${inputClass} bg-gray-50`}>
+            <p className={`${inputClass} bg-gray-50 dark:bg-zinc-950`}>
               {product?.stripePriceId
                 ? product.stripePriceId
                 : "Not available"}
@@ -376,7 +376,7 @@ export function ProductForm({
                     ? Boolean(product?.tags?.includes(tag as Tags))
                     : Boolean(state?.inputs?.tags?.includes(tag as Tags))
                 }
-                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                className="h-4 w-4 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
               />
               {tag}
             </label>

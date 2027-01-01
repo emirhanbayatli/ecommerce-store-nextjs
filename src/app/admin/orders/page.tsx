@@ -86,21 +86,23 @@ export default function Orders() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white font-inter overflow-x-hidden">
-      <div className="flex-1 px-4 sm:px-10 py-5 flex justify-center">
-        <div className="flex flex-col max-w-4xl w-full">
-          <div className="flex flex-col sm:flex-row justify-between gap-3 p-4">
+    <div className="min-h-screen flex flex-col bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 font-inter overflow-x-hidden shadow-sm">
+      <div className="flex-1 px-4 sm:px-8 py-6 flex justify-center">
+        <div className="flex flex-col max-w-6xl w-full">
+          <div className="flex flex-col sm:flex-row justify-between gap-3 p-2">
             <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
-              <p className="text-sm text-gray-500">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-zinc-50">
+                Orders
+              </h1>
+              <p className="text-sm text-gray-500 dark:text-zinc-400">
                 Manage and track all customer orders ({orders.length})
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto px-4 py-3">
-            <table className="min-w-full border border-gray-200 rounded-lg overflow-hidden">
-              <thead className="bg-white">
+          <div className="overflow-x-auto px-2 py-4">
+            <table className="min-w-full border border-gray-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+              <thead className="bg-gray-50 dark:bg-zinc-950">
                 <tr>
                   {[
                     "Order Number",
@@ -112,7 +114,7 @@ export default function Orders() {
                   ].map((col) => (
                     <th
                       key={col}
-                      className="px-4 py-3 text-left text-sm font-medium text-gray-900"
+                      className="px-4 py-3 text-left text-sm font-medium text-gray-900 dark:text-zinc-100 whitespace-nowrap"
                     >
                       {col}
                     </th>
@@ -130,45 +132,46 @@ export default function Orders() {
                       selectedStatus[order.id] === order.status;
 
                     return (
-                      <tr key={order.id} className="border-t border-gray-200">
-                        <td className="px-4 py-2 text-sm text-gray-900 align-top">
+                      <tr
+                        key={order.id}
+                        className="border-t border-gray-200 dark:border-zinc-800"
+                      >
+                        <td className="px-4 py-3 text-xs font-mono text-gray-900 dark:text-zinc-100 align-top">
                           {order.id}
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-500 align-top">
+                        <td className="px-4 py-3 text-sm text-gray-700 dark:text-zinc-300 align-top whitespace-nowrap">
                           {order.userName}
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-500 align-top">
+                        <td className="px-4 py-3 text-sm text-gray-500 dark:text-zinc-400 align-top whitespace-nowrap">
                           {new Date(order.createdAtIso).toLocaleDateString()}
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-500 align-top">
+                        <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-zinc-100 align-top whitespace-nowrap">
                           {CURRENCY_SYMBOL}
                           {order.totalAmount.toFixed(2)}
                         </td>
 
-                        <td className="px-4 py-2 text-sm">
-                          <div className="flex flex-col gap-3">
-                            <div className="flex flex-wrap gap-x-4 gap-y-2">
-                              {allOrderStatus.map((status) => (
-                                <label
-                                  key={status}
-                                  className="flex items-center gap-1 cursor-pointer"
-                                >
-                                  <input
-                                    type="radio"
-                                    name={`status-${order.id}`}
-                                    value={status}
-                                    checked={currentDisplayStatus === status}
-                                    onChange={() =>
-                                      handleRadioChange(order.id, status)
-                                    }
-                                  />
-                                  {status}
-                                </label>
-                              ))}
-                            </div>
+                        <td className="px-4 py-3 text-sm">
+                          <div className="flex flex-wrap gap-x-3 gap-y-2 text-gray-700 dark:text-zinc-300">
+                            {allOrderStatus.map((status) => (
+                              <label
+                                key={status}
+                                className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              >
+                                <input
+                                  type="radio"
+                                  name={`status-${order.id}`}
+                                  value={status}
+                                  checked={currentDisplayStatus === status}
+                                  onChange={() =>
+                                    handleRadioChange(order.id, status)
+                                  }
+                                />
+                                {status}
+                              </label>
+                            ))}
                           </div>
                         </td>
-                        <td className="px-4 py-2">
+                        <td className="px-4 py-3 align-top">
                           <Button
                             size="sm"
                             onClick={() =>
@@ -178,6 +181,7 @@ export default function Orders() {
                               )
                             }
                             disabled={isButtonDisabled}
+                            className="whitespace-nowrap"
                           >
                             Update Status
                           </Button>
@@ -189,7 +193,7 @@ export default function Orders() {
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-4 py-6 text-center text-gray-500"
+                      className="px-4 py-8 text-center text-gray-500 dark:text-zinc-400"
                     >
                       No orders found.
                     </td>
@@ -200,7 +204,7 @@ export default function Orders() {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 text-sm text-gray-600">
+            <div className="flex items-center justify-between px-4 py-3 text-sm text-gray-600 dark:text-zinc-400">
               <span>
                 Page {currentPage} of {totalPages}
               </span>

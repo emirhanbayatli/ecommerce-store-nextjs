@@ -63,47 +63,51 @@ export default function AdminProducts() {
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-6 sm:gap-44 justify-center items-center">
-        <h1 className="text-3xl font-bold">Products</h1>
+    <div className="max-w-6xl mx-auto">
+      <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-zinc-50">
+          Products
+        </h1>
         <Button asChild data-testid="addNewBtn">
           <Link href="/admin/products/new">Add New Product</Link>
         </Button>
       </div>
 
-      <div className="container mx-auto px-4 my-12 max-w-5xl">
+      <div>
         {isLoading ? (
           <div className="flex justify-center items-center text-center py-12">
             <LoadingSpinner />
           </div>
         ) : products.length > 0 ? (
-          <div className="border rounded-xl bg-white">
-            <ul className="divide-y divide-gray-100">
+          <div className="border border-gray-200 dark:border-zinc-800 rounded-2xl bg-white dark:bg-zinc-900 overflow-hidden shadow-sm">
+            <ul className="divide-y divide-gray-100 dark:divide-zinc-800">
               {products.map((product: Product) => (
                 <li
                   key={product.id}
-                  className="grid justify-items-center grid-cols-1 sm:grid-cols-5 gap-5 place-items-center p-4"
+                  className="grid justify-items-center grid-cols-1 sm:grid-cols-5 gap-4 place-items-center p-4 sm:p-5"
                 >
-                  <div className="w-[100px] h-[100px] rounded-full overflow-hidden">
+                  <div className="w-20 h-20 rounded-xl bg-gray-50 dark:bg-zinc-800/60 overflow-hidden">
                     <Image
                       src={product.images?.[0] ?? "/error-image.png"}
                       alt={product.title}
-                      width={100}
-                      height={100}
-                      className="w-full h-full object-cover"
+                      width={80}
+                      height={80}
+                      className="w-full h-full object-contain p-1.5"
                     />
                   </div>
-                  <span className="text-center font-medium">
+                  <span className="text-center font-medium text-gray-900 dark:text-zinc-100">
                     <Link
                       href={`/products/${product.id}`}
-                      className="hover:underline"
+                      className="hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline"
                     >
                       {product.title}
                     </Link>
                   </span>
-                  <span>{product.price} $</span>
+                  <span className="font-semibold text-gray-800 dark:text-zinc-200">
+                    {product.price} $
+                  </span>
 
-                  <Button asChild variant="outline">
+                  <Button asChild variant="outline" className="w-full sm:w-auto">
                     <Link href={`/admin/products/${product.id}/edit`}>
                       Edit
                     </Link>
@@ -111,7 +115,9 @@ export default function AdminProducts() {
 
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="destructive">Delete</Button>
+                      <Button variant="destructive" className="w-full sm:w-auto">
+                        Delete
+                      </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
@@ -136,7 +142,7 @@ export default function AdminProducts() {
             </ul>
           </div>
         ) : (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-gray-500 dark:text-zinc-400">
             No products found. Click &quot;Add New Product&quot; to create one.
           </div>
         )}

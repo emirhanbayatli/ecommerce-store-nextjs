@@ -14,6 +14,8 @@ export interface AdminCustomerRecord {
   id: string;
   uid: string;
   email: string;
+  fullName: string;
+  phone: string;
   role: string;
   createdAt: string;
 }
@@ -34,10 +36,20 @@ export async function getAdminCustomersAction(): Promise<
   const querySnapshot = await getAdminDb().collection("users").get();
   return querySnapshot.docs.map((docSnap) => {
     const data = docSnap.data();
+    const combinedName = [data.firstName, data.lastName]
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .join(" ")
+      .trim();
+    const fullName =
+      typeof data.fullName === "string" && data.fullName.trim()
+        ? data.fullName.trim()
+        : combinedName;
     return {
       id: docSnap.id,
       uid: String(data.uid ?? docSnap.id),
       email: String(data.email ?? ""),
+      fullName,
+      phone: typeof data.phone === "string" ? data.phone : "",
       role: String(data.role ?? UserRoles.USER),
       createdAt: String(data.createdAt ?? ""),
     };
