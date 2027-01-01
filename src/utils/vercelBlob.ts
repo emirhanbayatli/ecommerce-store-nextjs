@@ -1,4 +1,12 @@
+import "server-only";
 import { put } from "@vercel/blob";
+
+function getBlobReadWriteToken(): string | undefined {
+  return (
+    process.env.BLOB_READ_WRITE_TOKEN ||
+    process.env.NEXT_PUBLIC_BLOB_READ_WRITE_TOKEN
+  );
+}
 interface VercelBlobProps {
   formData: FormData;
   rawData: Record<string, unknown>;
@@ -52,7 +60,7 @@ export async function vercelBlobPutAction({
       const imageName = `${id}-full-${Date.now()}.${getExtension(image)}`;
       const imagePutBlob = await put(imageName, image, {
         access: "public",
-        token: process.env.NEXT_PUBLIC_BLOB_READ_WRITE_TOKEN,
+        token: getBlobReadWriteToken(),
       });
       imageUrls.push(imagePutBlob.url);
     }

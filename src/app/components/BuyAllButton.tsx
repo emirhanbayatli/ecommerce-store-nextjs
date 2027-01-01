@@ -2,11 +2,9 @@
 
 import { checkout } from "@/app/actions/cart/checkout";
 import { useCartContext } from "../CartContextProvider";
-import { useAuthContext } from "../AuthContextProvider";
 
-export const BuyAllButton = () => {
+export const BuyAllButton = ({ disabled = false }: { disabled?: boolean }) => {
   const cart = useCartContext();
-  const { user } = useAuthContext();
 
   return (
     <form action={checkout}>
@@ -21,11 +19,11 @@ export const BuyAllButton = () => {
           })),
         )}
       />
-      <input type="hidden" name="userId" value={user?.id || "guest"} />
 
       <button
         type="submit"
-        className="bg-blue-500 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:shadow-lg transition-colors duration-200"
+        disabled={disabled || cart.length === 0}
+        className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-2.5 px-6 rounded-lg shadow-md hover:shadow-lg transition-colors duration-200"
       >
         Check Out
       </button>

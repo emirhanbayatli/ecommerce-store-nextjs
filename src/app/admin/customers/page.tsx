@@ -1,8 +1,5 @@
 "use client";
 import { useState, useEffect } from "react";
-import { db } from "@/utils/firebase";
-import { collection, getDocs, doc, updateDoc } from "firebase/firestore";
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,23 +7,22 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
 import { Button } from "@/app/components/ui/button";
-import { AlertDialogHeader } from "@/app/components/ui/alert-dialog";
 import { LoadingSpinner } from "@/app/components/LoadingSpinner";
 import { toast } from "sonner";
-
-interface Customer {
-  id: string;
-  uid: string;
-  email: string;
-  role: string;
-  createdAt: string;
-}
+import {
+  AdminCustomerRecord,
+  getAdminCustomersAction,
+  updateCustomerRoleAction,
+} from "@/app/actions/admin/usersAndOrders";
 
 function getRoleStyles(role: string): string {
-  if (role?.toLowerCase() === "admin") return "bg-blue-100 text-blue-800";
+  if (role?.toLowerCase() === "admin" || role === "superAdmin") {
+    return "bg-blue-100 text-blue-800";
+  }
   return "bg-gray-100 text-gray-800";
 }
 
@@ -35,28 +31,25 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+function formatJoinedDate(value: string): string {
+  if (!value) return "N/A";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "N/A" : parsed.toLocaleDateString();
+}
+
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customers, setCustomers] = useState<AdminCustomerRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
-    null,
-  );
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<AdminCustomerRecord | null>(null);
 
   useEffect(() => {
     async function fetchCustomers() {
       try {
-        const querySnapshot = await getDocs(collection(db, "users"));
-        const customersList: Customer[] = querySnapshot.docs.map(
-          (doc) =>
-            ({
-              ...doc.data(),
-              id: doc.id,
-            } as Customer),
-        );
-
+        const customersList = await getAdminCustomersAction();
         setCustomers(customersList);
       } catch (error) {
         console.error("Error fetching customers:", error);
@@ -69,7 +62,7 @@ export default function CustomersPage() {
     fetchCustomers();
   }, []);
 
-  const handleOpenDialog = (customer: Customer) => {
+  const handleOpenDialog = (customer: AdminCustomerRecord) => {
     setSelectedCustomer(customer);
     setDialogOpen(true);
   };
@@ -80,17 +73,22 @@ export default function CustomersPage() {
     setIsUpdating(true);
 
     const { id, role: currentRole } = selectedCustomer;
-    const newRole = currentRole === "admin" ? "user" : "admin";
-    const docRef = doc(db, "users", id);
+    const newRole: "admin" | "user" =
+      currentRole === "admin" ? "user" : "admin";
 
     try {
-      await updateDoc(docRef, { role: newRole });
+      const res = await updateCustomerRoleAction(id, newRole);
+      if (!res.success) {
+        toast.error(res.message || "Failed to update role.");
+        return;
+      }
 
       setCustomers((prevCustomers) =>
         prevCustomers.map((customer) =>
           customer.id === id ? { ...customer, role: newRole } : customer,
         ),
       );
+      toast.success("User role updated successfully.");
       setDialogOpen(false);
       setSelectedCustomer(null);
     } catch (error) {
@@ -111,11 +109,11 @@ export default function CustomersPage() {
   return (
     <div>
       <div className="min-h-screen flex flex-col bg-white font-inter overflow-x-hidden">
-        <main className="flex-1 px-10 py-5 flex justify-center">
+        <div className="flex-1 px-4 sm:px-10 py-5 flex justify-center">
           <div className="flex flex-col max-w-4xl w-full">
             <div className="flex flex-col sm:flex-row justify-between gap-3 p-4">
               <div className="flex flex-col gap-1">
-                <p className="text-2xl font-bold text-gray-900">Customers</p>
+                <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
                 <p className="text-sm text-gray-500">
                   Manage and view all registered users
                 </p>
@@ -154,7 +152,7 @@ export default function CustomersPage() {
                         </span>
                       </td>
                       <td className="px-4 py-2 text-sm text-gray-500">
-                        {new Date(customer.createdAt).toLocaleDateString()}
+                        {formatJoinedDate(customer.createdAt)}
                       </td>
                       <td className="px-4 py-2 text-sm text-gray-500">
                         {customer.uid}
@@ -175,7 +173,7 @@ export default function CustomersPage() {
               </table>
             </div>
           </div>
-        </main>
+        </div>
       </div>
 
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>

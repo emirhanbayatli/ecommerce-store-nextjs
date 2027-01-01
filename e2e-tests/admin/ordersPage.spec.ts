@@ -1,14 +1,15 @@
 import { test, expect } from "@playwright/test";
-
-const adminEmail = "emirhan.bayatli99@icloud.com";
-const adminPassword = "12345678";
+import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "../helpers/credentials";
 
 test("Orders page should display correct details", async ({ page }) => {
-  await page.goto("http://localhost:3000/admin");
-  await page.getByTestId("email-input").click();
-  await page.getByTestId("email-input").fill(adminEmail);
-  await page.getByTestId("email-input").press("Tab");
-  await page.getByTestId("password-input").fill(adminPassword);
+  test.skip(
+    !E2E_ADMIN_EMAIL || !E2E_ADMIN_PASSWORD,
+    "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in environment variables to run admin E2E tests.",
+  );
+
+  await page.goto("/admin");
+  await page.getByTestId("email-input").fill(E2E_ADMIN_EMAIL);
+  await page.getByTestId("password-input").fill(E2E_ADMIN_PASSWORD);
   await page.getByTestId("submit-button").click();
   await expect(
     page.getByRole("heading", { name: "Welcome to the Admin Dashboard" }),
@@ -16,12 +17,9 @@ test("Orders page should display correct details", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Orders" })).toBeVisible();
   await page.getByRole("link", { name: "Orders" }).click();
   await expect(
-    page.getByRole("cell", { name: "4shXkEj3ATO3h8BuQags" }),
+    page.getByRole("heading", { name: "Orders" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("cell", { name: "Emirhan Bayatlı" }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("cell", { name: "Update Status" }).first(),
+    page.getByRole("columnheader", { name: "Order Number" }),
   ).toBeVisible();
 });

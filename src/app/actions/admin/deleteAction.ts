@@ -3,8 +3,17 @@ import { vercelBlobDeleteAction } from "../../../utils/vercelDeleteAction";
 import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../../../utils/firebase";
 import { deleteProductStripe } from "./utilsStripe";
+import { requireAdmin } from "@/utils/serverAuth";
 
 export async function deleteProductAction(id: string) {
+  try {
+    await requireAdmin();
+  } catch {
+    return {
+      success: false,
+      message: "Unauthorized: Admin privileges required.",
+    };
+  }
   const productRef = doc(db, "products", id);
   const docSnap = await getDoc(productRef);
   const product = docSnap.data();

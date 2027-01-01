@@ -3,6 +3,7 @@ import { stripe } from "@/utils/stripe";
 import Link from "next/link";
 import { CURRENCY } from "@/utils/uiUtils";
 import { LoadingSpinner } from "../components/LoadingSpinner";
+import { getSessionUser } from "@/utils/serverAuth";
 
 interface SuccessProps {
   searchParams: Promise<{
@@ -13,23 +14,41 @@ interface SuccessProps {
 export default async function Success({ searchParams }: SuccessProps) {
   const { session_id } = await searchParams;
 
-  if (!session_id)
-    throw new Error("Please provide a valid session_id (`cs_test_...`)");
+  if (!session_id || !session_id.startsWith("cs_")) {
+    return redirect("/");
+  }
 
-  const session = await stripe.checkout.sessions.retrieve(session_id, {
-    expand: ["line_items", "payment_intent"],
-  });
+  let session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(session_id, {
+      expand: ["line_items", "payment_intent"],
+    });
+  } catch {
+    return redirect("/");
+  }
+
   const status = session.status;
-  const customerEmail = session.customer_details?.email;
-  const customerName = session.customer_details?.name;
-
   if (status === "open") {
     return redirect("/");
   }
 
+  const sessionUser = await getSessionUser();
+  const orderUserId = session.metadata?.userId;
+  const canViewCustomerPii =
+    !orderUserId ||
+    orderUserId === "guest" ||
+    (sessionUser !== null && sessionUser.uid === orderUserId);
+
+  const customerEmail = canViewCustomerPii
+    ? session.customer_details?.email
+    : undefined;
+  const customerName = canViewCustomerPii
+    ? session.customer_details?.name
+    : undefined;
+
   if (status === "complete") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
+      <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
         <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white p-6 text-center shadow-lg sm:p-8 lg:p-10">
           <svg
             className="mx-auto h-24 w-24 text-green-500"
@@ -49,9 +68,17 @@ export default async function Success({ searchParams }: SuccessProps) {
             Thank you for your order!
           </h1>
           <p className="mt-4 text-base leading-relaxed text-gray-600 sm:text-lg">
-            A confirmation email will be sent to{" "}
-            <span className="font-semibold text-gray-900">{customerEmail}</span>
-            .
+            {customerEmail ? (
+              <>
+                A confirmation email will be sent to{" "}
+                <span className="font-semibold text-gray-900">
+                  {customerEmail}
+                </span>
+                .
+              </>
+            ) : (
+              "Your order confirmation email is on its way."
+            )}
           </p>
           <p className="mt-2 text-sm text-gray-500">
             Order #:{" "}
@@ -63,13 +90,17 @@ export default async function Success({ searchParams }: SuccessProps) {
             <h2 className="text-xl font-semibold text-gray-900">
               Order Summary
             </h2>
-            <div className="mt-4 text-left text-gray-700">
-              <p>
-                <strong>Customer:</strong> {customerName}
-              </p>
-              <p>
-                <strong>Email:</strong> {customerEmail}
-              </p>
+            <div className="mt-4 text-left text-gray-700 space-y-1">
+              {customerName && (
+                <p>
+                  <strong>Customer:</strong> {customerName}
+                </p>
+              )}
+              {customerEmail && (
+                <p>
+                  <strong>Email:</strong> {customerEmail}
+                </p>
+              )}
               <p>
                 <strong>Total:</strong>{" "}
                 {new Intl.NumberFormat("en-US", {
@@ -98,7 +129,7 @@ export default async function Success({ searchParams }: SuccessProps) {
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 

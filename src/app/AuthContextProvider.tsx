@@ -1,6 +1,6 @@
 "use client";
 import { auth } from "@/utils/firebase";
-import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
+import { onIdTokenChanged, signOut } from "firebase/auth";
 import {
   useContext,
   useState,
@@ -16,35 +16,49 @@ type User = { email: string | null; id: string | null } | null;
 interface AuthContextType {
   user: User;
   loading: boolean;
-  logout(): void;
+  logout(): Promise<void>;
 }
 export const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
-  logout: () => {},
+  logout: async () => {},
 });
 const AuthDispatchContext = createContext<Dispatch<SetStateAction<User>>>(
   () => {},
 );
+
+export async function syncServerSessionCookie(idToken: string | null) {
+  try {
+    if (idToken) {
+      await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+    } else {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    }
+  } catch (error) {
+    console.error("Failed to sync session cookie:", error);
+  }
+}
 
 export const AuthContextProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
-
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribe = onIdTokenChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         const currentUser = { email: firebaseUser.email, id: firebaseUser.uid };
         setUser(currentUser);
-        localStorage.setItem("user", JSON.stringify(currentUser));
+        if (typeof firebaseUser.getIdToken === "function") {
+          const token = await firebaseUser.getIdToken();
+          await syncServerSessionCookie(token);
+        }
       } else {
         setUser(null);
-        localStorage.removeItem("user");
+        await syncServerSessionCookie(null);
       }
       setLoading(false);
     });
@@ -54,8 +68,8 @@ export const AuthContextProvider = ({ children }: { children: ReactNode }) => {
 
   async function logout() {
     try {
-      const auth = getAuth();
       await signOut(auth);
+      await syncServerSessionCookie(null);
       localStorage.removeItem("user");
       setUser(null);
       toast.success("Logout successfully");

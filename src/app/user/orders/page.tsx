@@ -7,31 +7,41 @@ import { OrderProps } from "@/types/types";
 import OrderTable from "@/app/components/OrderTable";
 
 export default function OrdersPage() {
-  const { user } = useAuthContext();
+  const { user, loading: authLoading } = useAuthContext();
   const [orders, setOrders] = useState<OrderProps[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    if (authLoading) return;
+    if (!user?.id) {
+      setOrders([]);
+      setLoading(false);
+      return;
+    }
 
+    let cancelled = false;
     const fetchOrders = async () => {
       try {
-        const allOrders = await getOrders();
-        const userOrders = allOrders.filter(
-          (order) => order.userId === user.id,
-        );
-        setOrders(userOrders);
+        const userOrders = await getOrders();
+        if (!cancelled) {
+          setOrders(userOrders);
+        }
       } catch (error) {
         console.warn("Error fetching orders:", error);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchOrders();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, authLoading]);
 
-  if (loading) {
+  if (loading || authLoading) {
     return <LoadingSpinner />;
   }
 

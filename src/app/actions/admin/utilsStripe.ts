@@ -1,7 +1,8 @@
 "use server";
 
 import { CURRENCY, discountCalculation } from "@/utils/uiUtils";
-import Stripe from "stripe";
+import { stripe } from "@/utils/stripe";
+import { requireAdmin } from "@/utils/serverAuth";
 
 interface StripeProductInput {
   data: {
@@ -11,8 +12,8 @@ interface StripeProductInput {
     discountPercentage: number;
   };
 }
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 export async function addProductStripe(result: StripeProductInput) {
+  await requireAdmin();
   const product = await stripe.products.create({
     name: result.data.title,
     description: result.data.description,
@@ -32,6 +33,7 @@ export async function updateProductStripe(
   stripePriceId: string,
   result: StripeProductInput,
 ) {
+  await requireAdmin();
   try {
     const updatedProduct = await stripe.products.update(stripeProductId, {
       name: result.data.title,
@@ -63,10 +65,13 @@ export async function updateProductStripe(
 
 export async function deleteProductStripe(
   stripeProductId: string,
-  stripePriceId: string,
+  stripePriceId?: string,
 ) {
+  await requireAdmin();
   try {
-    await stripe.prices.update(stripePriceId, { active: false });
+    if (stripePriceId) {
+      await stripe.prices.update(stripePriceId, { active: false });
+    }
     const archivedProduct = await stripe.products.update(stripeProductId, {
       active: false,
     });

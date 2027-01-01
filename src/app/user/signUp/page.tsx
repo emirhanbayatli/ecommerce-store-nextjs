@@ -5,7 +5,10 @@ import { useForm } from "react-hook-form";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthDispatchContext } from "@/app/AuthContextProvider";
+import {
+  syncServerSessionCookie,
+  useAuthDispatchContext,
+} from "@/app/AuthContextProvider";
 import { setDoc, doc } from "firebase/firestore";
 import { collections, db, UserRoles } from "../../../utils/firebase";
 import { getErrorMessageFromCode } from "@/utils/uiUtils";
@@ -42,26 +45,28 @@ export default function SignUp() {
   }
 
   async function signUpAction(data: Auth) {
-    await createUserWithEmailAndPassword(auth, data.email, data.password)
-      .then((userCredential) => {
-        const user = userCredential.user;
-        localStorage.setItem(
-          "user",
-          JSON.stringify({ email: user.email, id: user.uid }),
-        );
-        setUser(user.email ? { email: user.email, id: user.uid } : null);
-        toast.success("User registration and login were successful.");
-        userSaveToFirebase(user);
-        reset();
-        router.push("/");
-      })
-      .catch((error) => {
-        const errorCode = error.code;
-        const errorMessage = error.message;
-        console.error(errorCode, errorMessage);
-        setUser(null);
-        toast.error(getErrorMessageFromCode(errorCode));
-      });
+    try {
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        data.email,
+        data.password,
+      );
+      const user = userCredential.user;
+      if (typeof user.getIdToken === "function") {
+        const idToken = await user.getIdToken();
+        await syncServerSessionCookie(idToken);
+      }
+      await userSaveToFirebase(user);
+      setUser(user.email ? { email: user.email, id: user.uid } : null);
+      toast.success("User registration and login were successful.");
+      reset();
+      router?.push?.("/");
+    } catch (error: unknown) {
+      const err = error as { code?: string; message?: string };
+      console.error(err.code, err.message);
+      setUser(null);
+      toast.error(getErrorMessageFromCode(err.code as string));
+    }
   }
 
   return (

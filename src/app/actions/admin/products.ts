@@ -23,6 +23,7 @@ import {
 } from "firebase/firestore";
 import { addProductStripe, updateProductStripe } from "./utilsStripe";
 import { vercelBlobDeleteAction } from "@/utils/vercelDeleteAction";
+import { requireAdmin } from "@/utils/serverAuth";
 
 const productSchema = z.object({
   title: z
@@ -104,6 +105,14 @@ export async function addNewProductAction(
   currentState: NewProductFormState,
   formData: FormData,
 ): Promise<NewProductFormState> {
+  try {
+    await requireAdmin();
+  } catch {
+    return {
+      success: false,
+      message: "Unauthorized: Admin privileges required.",
+    };
+  }
   const rawData = {
     title: formData.get("title") as string,
     description: formData.get("description") as string,
@@ -274,6 +283,14 @@ export async function editProductAction(
   currentState: EditProductFormState | null,
   formData: FormData,
 ) {
+  try {
+    await requireAdmin();
+  } catch {
+    return {
+      success: false,
+      message: "Unauthorized: Admin privileges required.",
+    };
+  }
   const rawData = {
     stripeProductId: formData.get("stripeProductId") as string,
     stripePriceId: formData.get("stripePriceId") as string,

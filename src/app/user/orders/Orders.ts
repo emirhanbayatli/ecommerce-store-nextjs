@@ -1,24 +1,35 @@
 "use server";
 import { OrderProps } from "@/types/types";
 import { db } from "@/utils/firebase";
-import { collection, getDocs } from "firebase/firestore";
+import { getSessionUser } from "@/utils/serverAuth";
+import { collection, getDocs, query, where } from "firebase/firestore";
 
-export default async function getOrders() {
+export default async function getOrders(): Promise<OrderProps[]> {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return [];
+  }
+
   try {
-    const querySnapshot = await getDocs(collection(db, "orders"));
+    const ordersQuery = query(
+      collection(db, "orders"),
+      where("userId", "==", sessionUser.uid),
+    );
+    const querySnapshot = await getDocs(ordersQuery);
 
-    const data: OrderProps[] = querySnapshot.docs.map((doc) => {
-      const docData = doc.data();
+    const data: OrderProps[] = querySnapshot.docs.map((docSnap) => {
+      const docData = docSnap.data();
 
       return {
-        id: doc.id,
-        userName: docData.userName,
+        id: docSnap.id,
+        userName: docData.userName ?? "Customer",
         userId: docData.userId,
-        totalAmount: docData.totalAmount,
-        status: docData.status,
-
-        createdAt: docData.createdAt?.toDate(),
-      } as OrderProps;
+        totalAmount: Number(docData.totalAmount ?? 0),
+        status: docData.status ?? "Pending",
+        createdAt: docData.createdAt?.toDate
+          ? docData.createdAt.toDate()
+          : new Date(docData.createdAt ?? Date.now()),
+      };
     });
 
     return data;

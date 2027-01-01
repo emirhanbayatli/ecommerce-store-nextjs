@@ -8,6 +8,16 @@ import { NextRequest } from "next/server";
 import Stripe from "stripe";
 import { OrderStatus as orderStatus } from "@/app/actions/admin/postOrderAction";
 
+function escapeHtml(input: string | null | undefined): string {
+  if (!input) return "";
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export const POST = async (req: NextRequest) => {
   const body = await req.text();
 
@@ -65,9 +75,9 @@ export const POST = async (req: NextRequest) => {
           </div>
 
           <div style="padding: 20px;">
-            <p>Hello <strong>${
-              session.customer_details?.name ?? "Valued Customer"
-            }</strong>,</p>
+            <p>Hello <strong>${escapeHtml(
+              session.customer_details?.name ?? "Valued Customer",
+            )}</strong>,</p>
             <p>Thank you for your purchase! Here are the details of your order:</p>
 
             <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
@@ -83,8 +93,8 @@ export const POST = async (req: NextRequest) => {
                   .map(
                     (item) => `
                   <tr>
-                    <td style="padding: 8px; border-bottom: 1px solid #eee;">${item.description}</td>
-                    <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${item.quantity}</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(item.description)}</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${Number(item.quantity ?? 0)}</td>
                   </tr>
                 `,
                   )

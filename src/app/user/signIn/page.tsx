@@ -5,7 +5,10 @@ import { useForm } from "react-hook-form";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuthDispatchContext } from "@/app/AuthContextProvider";
+import {
+  syncServerSessionCookie,
+  useAuthDispatchContext,
+} from "@/app/AuthContextProvider";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/utils/firebase";
 import { FirebaseError } from "firebase/app";
@@ -51,21 +54,23 @@ export default function SignIn() {
         data.password,
       );
       const user = userCredential.user;
+      if (typeof user.getIdToken === "function") {
+        const idToken = await user.getIdToken();
+        await syncServerSessionCookie(idToken);
+      }
 
       setUser({ email: user.email, id: user.uid });
 
       toast.success("User login was successful.");
 
       const userData = await getUsersFirebase(user);
-      localStorage.setItem(
-        "user",
-        JSON.stringify({ email: user.email, id: user.uid }),
-      );
 
-      if (userData?.role === "admin") {
+      if (
+        userData?.role === "admin" ||
+        userData?.role === "superAdmin"
+      ) {
         router.push("/admin");
-      }
-      if (userData?.role === "user") {
+      } else {
         router.push("/user");
       }
 
