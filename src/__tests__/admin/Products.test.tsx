@@ -53,6 +53,7 @@ describe("Admin products page test", () => {
     render(<AdminProducts />);
     expect(screen.getByTestId("addNewBtn")).toBeInTheDocument();
     expect(screen.getByText("Products")).toBeInTheDocument();
+    expect(await screen.findByText(/No products found/i)).toBeInTheDocument();
   });
 
   test("renders products after fetching", async () => {

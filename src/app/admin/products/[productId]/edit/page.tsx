@@ -17,6 +17,7 @@ import { editProductAction } from "../../../../actions/admin/products";
 import Form from "next/form";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
+import Image from "next/image";
 import { LoadingSpinner } from "@/app/components/LoadingSpinner";
 import { toast } from "sonner";
 
@@ -128,7 +129,7 @@ export default function EditProduct() {
     "my-1 mx-0.5 rounded-md border border-gray-300 bg-white p-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all";
 
   return (
-    <main className="max-w-4xl mx-auto my-6 pb-12">
+    <div className="max-w-4xl mx-auto my-6 pb-12">
       {product ? (
         <div>
           <Form
@@ -137,42 +138,31 @@ export default function EditProduct() {
             className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-4 md:p-8 rounded-xl shadow-md"
           >
             <input
-              id="stripeProductId"
               type="hidden"
               name="stripeProductId"
               value={product.stripeProductId || ""}
             />
             <input
-              id="stripePriceId"
               type="hidden"
               name="stripePriceId"
               value={product.stripePriceId || ""}
             />
             <input
-              id="productId"
               type="hidden"
               name="productId"
               value={params.productId}
             />
 
             <div className="flex flex-col col-span-2">
-              <label htmlFor="productId" className="font-bold mb-1">
-                ID
-              </label>
-              <p id="productId" className={inputClass}>
-                {params.productId}
-              </p>
-              <label htmlFor="stripeProductId" className="font-bold mb-1">
-                Stripe Product ID
-              </label>
+              <span className="font-bold mb-1">ID</span>
+              <p className={inputClass}>{params.productId}</p>
+              <span className="font-bold mb-1">Stripe Product ID</span>
               <p className={inputClass}>
                 {product.stripeProductId
                   ? product.stripeProductId
                   : "Not available"}
               </p>
-              <label htmlFor="stripePriceId" className="font-bold mb-1">
-                Stripe Price ID
-              </label>
+              <span className="font-bold mb-1">Stripe Price ID</span>
               <p className={inputClass}>
                 {product.stripePriceId
                   ? product.stripePriceId
@@ -201,10 +191,10 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.title && (
-                <p className="text600 text-sm">{state.errors.title}</p>
+                <p className="text-red-600 text-sm">{state.errors.title}</p>
               )}
               {errors.title?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.title.message as string}
                 </p>
               )}
@@ -233,11 +223,11 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.description && (
-                <p className="text600 text-sm">{state.errors.description}</p>
+                <p className="text-red-600 text-sm">{state.errors.description}</p>
               )}
 
               {errors.description?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.description.message as string}
                 </p>
               )}
@@ -266,10 +256,10 @@ export default function EditProduct() {
                 ))}
               </select>
               {state?.errors?.category && (
-                <p className="text600 text-sm">{state.errors.category}</p>
+                <p className="text-red-600 text-sm">{state.errors.category}</p>
               )}
               {errors.category?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.category.message as string}
                 </p>
               )}
@@ -299,10 +289,10 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.price && (
-                <p className="text600 text-sm">{state.errors.price}</p>
+                <p className="text-red-600 text-sm">{state.errors.price}</p>
               )}
               {errors.price?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.price.message as string}
                 </p>
               )}
@@ -332,12 +322,12 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.discountPercentage && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {state.errors.discountPercentage}
                 </p>
               )}
               {errors.discountPercentage?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.discountPercentage.message as string}
                 </p>
               )}
@@ -368,10 +358,10 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.stock && (
-                <p className="text600 text-sm">{state.errors.stock}</p>
+                <p className="text-red-600 text-sm">{state.errors.stock}</p>
               )}
               {errors.stock?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.stock.message as string}
                 </p>
               )}
@@ -396,10 +386,10 @@ export default function EditProduct() {
                 ))}
               </div>
               {state?.errors?.tags && (
-                <p className="text600 text-sm">{state.errors.tags}</p>
+                <p className="text-red-600 text-sm">{state.errors.tags}</p>
               )}
               {errors.tags?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.tags.message as string}
                 </p>
               )}
@@ -428,10 +418,10 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.brand && (
-                <p className="text600 text-sm">{state.errors.brand}</p>
+                <p className="text-red-600 text-sm">{state.errors.brand}</p>
               )}
               {errors.brand?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.brand.message as string}
                 </p>
               )}
@@ -460,10 +450,10 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.sku && (
-                <p className="text600 text-sm">{state.errors.sku}</p>
+                <p className="text-red-600 text-sm">{state.errors.sku}</p>
               )}
               {errors.sku?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.sku.message as string}
                 </p>
               )}
@@ -493,10 +483,10 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.weight && (
-                <p className="text600 text-sm">{state.errors.weight}</p>
+                <p className="text-red-600 text-sm">{state.errors.weight}</p>
               )}
               {errors.weight?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.weight.message as string}
                 </p>
               )}
@@ -571,20 +561,20 @@ export default function EditProduct() {
                 />
               </div>
               {state?.errors?.dimensions && (
-                <p className="text600 text-sm">{state.errors.dimensions}</p>
+                <p className="text-red-600 text-sm">{state.errors.dimensions}</p>
               )}
               {errors.dimensions_width?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.dimensions_width.message as string}
                 </p>
               )}
               {errors.dimensions_height?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.dimensions_height.message as string}
                 </p>
               )}
               {errors.dimensions_depth?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.dimensions_depth.message as string}
                 </p>
               )}
@@ -615,12 +605,12 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.warrantyInformation && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {state.errors.warrantyInformation}
                 </p>
               )}
               {errors.warrantyInformation?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.warrantyInformation.message as string}
                 </p>
               )}
@@ -651,12 +641,12 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.shippingInformation && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {state.errors.shippingInformation}
                 </p>
               )}
               {errors.shippingInformation?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.shippingInformation.message as string}
                 </p>
               )}
@@ -697,12 +687,12 @@ export default function EditProduct() {
                 })}
               </div>
               {state?.errors?.availabilityStatus && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {state.errors.availabilityStatus.join(", ")}
                 </p>
               )}
               {errors.availabilityStatus?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.availabilityStatus.message as string}
                 </p>
               )}
@@ -732,12 +722,12 @@ export default function EditProduct() {
                 className={inputClass}
               />
               {state?.errors?.minimumOrderQuantity && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {state.errors.minimumOrderQuantity}
                 </p>
               )}
               {errors.minimumOrderQuantity?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.minimumOrderQuantity.message as string}
                 </p>
               )}
@@ -777,10 +767,10 @@ export default function EditProduct() {
                 })}
               </div>
               {state?.errors?.returnPolicy && (
-                <p className="text600 text-sm">{state.errors.returnPolicy}</p>
+                <p className="text-red-600 text-sm">{state.errors.returnPolicy}</p>
               )}
               {errors.returnPolicy?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.returnPolicy.message as string}
                 </p>
               )}
@@ -826,10 +816,10 @@ export default function EditProduct() {
                 </label>
               </div>
               {state?.errors?.status && (
-                <p className="text600 text-sm">{state.errors.status}</p>
+                <p className="text-red-600 text-sm">{state.errors.status}</p>
               )}
               {errors.status?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.status.message as string}
                 </p>
               )}
@@ -850,17 +840,20 @@ export default function EditProduct() {
                 onChange={handleImagesChange}
               />
               {errors.images?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.images.message as string}
                 </p>
               )}
               <div className="flex gap-5 flex-wrap">
                 {imagePreviews?.map((src, index) => (
-                  <img
+                  <Image
                     key={index}
                     src={src}
                     alt={`Image Preview ${index}`}
-                    className="rounded shadow max-w-32 mt-4"
+                    width={128}
+                    height={128}
+                    unoptimized
+                    className="rounded shadow max-w-32 h-auto mt-4"
                   />
                 ))}
               </div>
@@ -881,20 +874,23 @@ export default function EditProduct() {
               />
 
               {errors.thumbnail?.message && (
-                <p className="text600 text-sm">
+                <p className="text-red-600 text-sm">
                   {errors.thumbnail.message as string}
                 </p>
               )}
               {state?.errors?.thumbnail && (
-                <p className="text600 text-sm">{state.errors.thumbnail}</p>
+                <p className="text-red-600 text-sm">{state.errors.thumbnail}</p>
               )}
 
               {thumbnailPreview && (
                 <div className="mt-4">
-                  <img
+                  <Image
                     src={thumbnailPreview}
                     alt="Thumbnail Preview"
-                    className="rounded shadow max-w-32"
+                    width={128}
+                    height={128}
+                    unoptimized
+                    className="rounded shadow max-w-32 h-auto"
                   />
                 </div>
               )}
@@ -917,6 +913,6 @@ export default function EditProduct() {
       ) : (
         <LoadingSpinner />
       )}
-    </main>
+    </div>
   );
 }

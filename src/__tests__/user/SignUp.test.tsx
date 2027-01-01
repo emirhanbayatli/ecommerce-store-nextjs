@@ -1,7 +1,6 @@
 import SignUp from "@/app/user/signUp/page";
 import "@testing-library/jest-dom";
-import { render, screen, waitFor } from "@testing-library/react";
-import { fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { toast } from "sonner";
 import { TextEncoder, TextDecoder } from "util";
 import { setDoc } from "firebase/firestore";
@@ -14,13 +13,17 @@ global.fetch = jest.fn(() =>
     json: () => Promise.resolve({}),
   }),
 ) as jest.Mock;
+
+const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: jest.fn(),
+  useRouter: () => ({ push: mockPush }),
 }));
+
 jest.mock("firebase/auth", () => ({
   getAuth: jest.fn(),
   createUserWithEmailAndPassword: jest.fn(),
 }));
+
 jest.mock("firebase/firestore", () => ({
   getFirestore: jest.fn(),
   doc: jest.fn(),
@@ -31,6 +34,7 @@ jest.mock("firebase/firestore", () => ({
 const mockSetUser = jest.fn();
 jest.mock("../../app/AuthContextProvider", () => ({
   useAuthDispatchContext: () => mockSetUser,
+  syncServerSessionCookie: jest.fn(),
 }));
 
 jest.mock("sonner", () => ({
@@ -43,10 +47,11 @@ jest.mock("../../utils/uiUtils", () => ({
   getErrorMessageFromCode: jest.fn((code) => `Error: ${code}`),
 }));
 
-describe("Sign In Functionality", () => {
+describe("Sign Up Functionality", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
+
   test("renders form elements", () => {
     render(<SignUp />);
     expect(screen.getByText("Welcome!")).toBeInTheDocument();
@@ -74,6 +79,8 @@ describe("Sign In Functionality", () => {
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalled();
+      expect(setDoc).toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith("/");
     });
   });
 

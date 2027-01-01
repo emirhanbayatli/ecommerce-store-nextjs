@@ -4,6 +4,7 @@ import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../../../utils/firebase";
 import { deleteProductStripe } from "./utilsStripe";
 import { requireAdmin } from "@/utils/serverAuth";
+import { revalidatePath } from "next/cache";
 
 export async function deleteProductAction(id: string) {
   try {
@@ -48,6 +49,10 @@ export async function deleteProductAction(id: string) {
     if (thumbnailUrl && thumbnailUrl.startsWith("http")) {
       await vercelBlobDeleteAction(thumbnailUrl);
     }
+
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath("/admin/products");
 
     return {
       success: true,

@@ -23,6 +23,7 @@ import {
 import { addProductStripe, updateProductStripe } from "./utilsStripe";
 import { vercelBlobDeleteAction } from "@/utils/vercelDeleteAction";
 import { requireAdmin } from "@/utils/serverAuth";
+import { revalidatePath } from "next/cache";
 
 const FALLBACK_PRODUCT_IMAGE = "/error-image.png";
 
@@ -227,6 +228,10 @@ export async function addNewProductAction(
       stripePriceId: stripe.stripePriceId,
       status: result.data.status,
     });
+
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath("/admin/products");
 
     return {
       success: true,
@@ -515,6 +520,11 @@ export async function editProductAction(
       stripePriceId: stripeResult.newPriceId || currentStripePriceId,
       status: result.data.status,
     });
+
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath(`/products/${productId}`);
+    revalidatePath("/admin/products");
 
     return {
       success: true,

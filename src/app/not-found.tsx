@@ -3,7 +3,7 @@ import FuzzyText from "./components/FuzzyText";
 
 export default function NotFoundPage() {
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
       <FuzzyText
         baseIntensity={0.1}
         enableHover={false}
@@ -19,6 +19,6 @@ export default function NotFoundPage() {
       >
         Go Home Page{" "}
       </Link>
-    </main>
+    </div>
   );
 }

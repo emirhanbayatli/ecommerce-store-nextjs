@@ -14,8 +14,9 @@ global.fetch = jest.fn(() =>
     json: () => Promise.resolve({}),
   }),
 ) as jest.Mock;
+const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: jest.fn(),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 jest.mock("firebase/auth", () => ({
@@ -32,6 +33,7 @@ jest.mock("firebase/firestore", () => ({
 const mockSetUser = jest.fn();
 jest.mock("../../app/AuthContextProvider", () => ({
   useAuthDispatchContext: () => mockSetUser,
+  syncServerSessionCookie: jest.fn(),
 }));
 
 jest.mock("sonner", () => ({

@@ -18,7 +18,7 @@ exports[`Footer component test  Navbar component test  1`] = `
           class="space-y-2 text-sm"
         >
           <li
-            class=" hover:text-black cursor-pointer transition"
+            class="hover:text-black cursor-pointer transition"
           >
             Our Story
           </li>

@@ -49,7 +49,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-md">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-gray-800">
@@ -128,6 +128,6 @@ export default function ResetPassword() {
           </p>
         </form>
       </div>
-    </main>
+    </div>
   );
 }

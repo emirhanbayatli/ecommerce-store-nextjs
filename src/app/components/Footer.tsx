@@ -5,7 +5,7 @@ export default function Footer() {
         <div>
           <h2 className="font-semibold text-lg mb-4 text-black">About Us</h2>
           <ul className="space-y-2 text-sm">
-            <li className="	hover:text-black cursor-pointer transition">
+            <li className="hover:text-black cursor-pointer transition">
               Our Story
             </li>
             <li className="hover:text-black cursor-pointer transition">

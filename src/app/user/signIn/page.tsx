@@ -134,12 +134,12 @@ export default function SignIn() {
                 type="email"
                 placeholder="example@mail.com"
                 className={`w-full rounded-md border p-2 pl-10 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                  errors.email ? "border-gray-500" : "border-gray-300"
+                  errors.email ? "border-red-500" : "border-gray-300"
                 }`}
               />
             </div>
             {errors.email?.message && (
-              <p className="mt-1 text-sm text-gray-900">
+              <p className="mt-1 text-sm text-red-600">
                 {errors.email.message}
               </p>
             )}
@@ -173,7 +173,7 @@ export default function SignIn() {
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 className={`w-full rounded-md border p-2 pl-10 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                  errors.password ? "border-gray-500" : "border-gray-300"
+                  errors.password ? "border-red-500" : "border-gray-300"
                 }`}
               />
               <button
@@ -190,7 +190,7 @@ export default function SignIn() {
               </button>
             </div>
             {errors.password?.message && (
-              <p className="mt-1 text-sm text-gray-900">
+              <p className="mt-1 text-sm text-red-600">
                 {errors.password.message}
               </p>
             )}

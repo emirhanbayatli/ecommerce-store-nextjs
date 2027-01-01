@@ -25,9 +25,9 @@ export default function UserLayout({
 
   if (loading) {
     return (
-      <main className="flex justify-center items-center min-h-screen">
+      <div className="flex justify-center items-center min-h-screen">
         <LoadingSpinner />
-      </main>
+      </div>
     );
   }
 
@@ -62,9 +62,9 @@ export default function UserLayout({
         </nav>
       </div>
 
-      <main className="flex-1">
+      <div className="flex-1">
         <div className="p-6">{children}</div>
-      </main>
+      </div>
     </div>
   );
 }

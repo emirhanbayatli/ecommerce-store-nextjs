@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { CURRENCY_SYMBOL, discountCalculation } from "@/utils/uiUtils";
 
 interface FeaturedProductCardProps {
@@ -25,15 +26,21 @@ export default function FeaturedProductCard({
 }: FeaturedProductCardProps) {
   return (
     <div className="lg:col-span-2 bg-white rounded-xl shadow-lg overflow-hidden flex flex-col md:flex-row">
-      <img
-        alt={imageAlt}
-        className={`w-full md:w-1/2 h-80 md:h-auto object-cover ${
+      <div
+        className={`relative w-full md:w-1/2 h-80 md:min-h-80 ${
           imagePosition === "right" ? "md:order-2" : ""
         }`}
-        src={imageUrl}
-      />
+      >
+        <Image
+          alt={imageAlt}
+          fill
+          sizes="(max-width: 768px) 100vw, 50vw"
+          className="object-cover"
+          src={imageUrl || "/error-image.png"}
+        />
+      </div>
       <div
-        className={`p-8 flex flex-col justify-center ${
+        className={`p-8 flex flex-col justify-center md:w-1/2 ${
           imagePosition === "right" ? "md:order-1" : ""
         }`}
       >
@@ -43,11 +50,11 @@ export default function FeaturedProductCard({
         <h2 className="text-3xl font-bold text-[#111418] mb-4 leading-tight">
           {title}
         </h2>
-        <p className="text-gray-700  text-base mb-6">{description}</p>
+        <p className="text-gray-700 text-base mb-6">{description}</p>
         <div className="flex items-center mb-6">
           {discount && discount > 0 ? (
             <>
-              <p className="text-gray-800  font-bold text-3xl mr-3">
+              <p className="text-gray-800 font-bold text-3xl mr-3">
                 {CURRENCY_SYMBOL + discountCalculation(Number(price), discount)}
               </p>
               <p className="text-gray-400 font-light text-xl line-through">
@@ -55,7 +62,7 @@ export default function FeaturedProductCard({
               </p>
             </>
           ) : (
-            <p className="text-gray-800  font-bold text-3xl">
+            <p className="text-gray-800 font-bold text-3xl">
               {CURRENCY_SYMBOL + price}
             </p>
           )}
